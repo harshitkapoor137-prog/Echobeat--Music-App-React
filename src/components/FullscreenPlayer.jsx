@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './FullscreenPlayer.css';
 
 const EMPTY = {
@@ -11,23 +11,6 @@ function formatTime(value) {
   const minutes = Math.floor(value / 60);
   const seconds = Math.floor(value % 60).toString().padStart(2, '0');
   return minutes + ':' + seconds;
-}
-
-function youtubeEmbed(url) {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    let id = '';
-    if (parsed.hostname.includes('youtu.be')) id = parsed.pathname.slice(1);
-    if (parsed.hostname.includes('youtube.com')) {
-      id = parsed.searchParams.get('v') || parsed.pathname.split('/').filter(Boolean).pop() || '';
-      if (parsed.pathname.startsWith('/embed/')) id = parsed.pathname.split('/')[2] || '';
-      if (parsed.pathname.startsWith('/shorts/')) id = parsed.pathname.split('/')[2] || '';
-    }
-    return id ? 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0' : null;
-  } catch {
-    return null;
-  }
 }
 
 export default function FullscreenPlayer({ legacyReady }) {
@@ -73,22 +56,25 @@ export default function FullscreenPlayer({ legacyReady }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (event) => {
-      if (event.key === 'Escape') setOpen(false);
-      if (event.code === 'Space' && event.target?.tagName !== 'INPUT') {
+      if (event.key === 'Escape') close();
+      if (event.code === 'Space' && !['INPUT', 'VIDEO', 'BUTTON'].includes(event.target?.tagName)) {
         event.preventDefault();
-        window.EchoBeatPlayer?.toggle?.();
+        if (mode === 'video' && videoRef.current) {
+          if (videoRef.current.paused) videoRef.current.play().catch(() => setVideoError(true));
+          else videoRef.current.pause();
+        } else {
+          window.EchoBeatPlayer?.toggle?.();
+        }
       }
-      if (event.key === 'ArrowRight') window.EchoBeatPlayer?.seek?.((player.currentTime || 0) + 5);
-      if (event.key === 'ArrowLeft') window.EchoBeatPlayer?.seek?.((player.currentTime || 0) - 5);
+      if (mode === 'audio' && event.key === 'ArrowRight') window.EchoBeatPlayer?.seek?.((player.currentTime || 0) + 5);
+      if (mode === 'audio' && event.key === 'ArrowLeft') window.EchoBeatPlayer?.seek?.((player.currentTime || 0) - 5);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, player.currentTime]);
+  }, [open, mode, player.currentTime]);
 
   const track = player.track;
   const videoUrl = track?.video || null;
-  const embedUrl = useMemo(() => youtubeEmbed(videoUrl), [videoUrl]);
-  const isHostedVideo = Boolean(videoUrl && !embedUrl);
   const hasVideo = Boolean(videoUrl);
   const trackKey = track ? track.title + '::' + track.artist : null;
 
@@ -104,10 +90,10 @@ export default function FullscreenPlayer({ legacyReady }) {
   useEffect(() => {
     if (mode !== 'video' || !hasVideo) return;
     window.EchoBeatPlayer?.pause?.();
-    if (videoRef.current && isHostedVideo) {
-      videoRef.current.play().catch(() => setVideoError(true));
-    }
-  }, [mode, hasVideo, isHostedVideo, videoUrl]);
+    setVideoError(false);
+    const video = videoRef.current;
+    if (video) video.play().catch(() => setVideoError(true));
+  }, [mode, hasVideo, videoUrl]);
 
   const close = () => {
     if (mode === 'video' && videoRef.current) videoRef.current.pause();
@@ -121,8 +107,8 @@ export default function FullscreenPlayer({ legacyReady }) {
     if (mode === 'audio') {
       resumeAudioAfterVideo.current = Boolean(player.isPlaying);
       window.EchoBeatPlayer?.pause?.();
+      setVideoError(false);
       setMode('video');
-      if (!hasVideo) setVideoError(false);
     } else {
       if (videoRef.current) videoRef.current.pause();
       setMode('audio');
@@ -151,37 +137,34 @@ export default function FullscreenPlayer({ legacyReady }) {
             {mode === 'audio' ? (
               <img className="echo-fs-cover" src={track.cover} alt={track.title + ' cover'} />
             ) : hasVideo ? (
-              embedUrl ? (
-                <iframe
-                  className="echo-fs-video"
-                  src={embedUrl}
-                  title={track.title + ' video'}
-                  allow="autoplay; encrypted-media; picture-in-picture"
-                  allowFullScreen
-                />
-              ) : (
+              <div className="echo-fs-video-shell">
                 <video
+                  key={videoUrl}
                   ref={videoRef}
                   className="echo-fs-video"
                   src={videoUrl}
+                  poster={track.cover}
                   controls
                   playsInline
+                  preload="metadata"
                   onError={() => setVideoError(true)}
-                />
-              )
+                  onCanPlay={() => setVideoError(false)}
+                >
+                  Your browser does not support HTML5 video.
+                </video>
+                {videoError && (
+                  <p className="echo-fs-video-error">
+                    This video could not be loaded. Confirm the file exists at <code>{videoUrl}</code> and is included in the deployment.
+                  </p>
+                )}
+              </div>
             ) : (
               <div className="echo-fs-video-empty">
                 <i className="fa-solid fa-video-slash" />
-                <h2>No video source yet</h2>
-                <p>Add a video URL for this track in <code>src/videoSources.js</code> to enable video playback here.</p>
-                <a
-                  href={'https://www.youtube.com/results?search_query=' + encodeURIComponent(track.title + ' ' + track.artist + ' official music video')}
-                  target="_blank"
-                  rel="noreferrer"
-                >Search YouTube for this track <i className="fa-solid fa-arrow-up-right-from-square" /></a>
+                <h2>No video file added yet</h2>
+                <p>Add the licensed video file for this track to <code>public/videos/</code>, then push it to GitHub and redeploy.</p>
               </div>
             )}
-            {videoError && hasVideo && <p className="echo-fs-video-error">This video could not be loaded. Check its URL and hosting permissions.</p>}
           </section>
 
           <section className="echo-fs-details">
@@ -202,7 +185,7 @@ export default function FullscreenPlayer({ legacyReady }) {
 
             <div className="echo-fs-transport">
               <div className="echo-fs-time-row">
-                <span>TRACK TIME</span>
+                <span>{mode === 'video' ? 'VIDEO MODE' : 'TRACK TIME'}</span>
                 <strong>{formatTime(player.currentTime)} <span>/</span> {formatTime(player.duration)}</strong>
               </div>
               <input
