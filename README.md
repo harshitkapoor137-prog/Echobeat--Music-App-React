@@ -72,12 +72,11 @@ Confirm that `git lfs ls-files` lists each video. If the files were added before
 
 Only publish videos you own or have permission to distribute. Files in `public/` are publicly served by the deployed site.
 
-## Vercel preview
+## Vercel deployment
 
-Import the existing GitHub repository in Vercel (or use the existing Vercel project), then deploy the `react-migration` branch as a Preview deployment. The root-level Vercel configuration specifies:
+Connect this React repository to Vercel and deploy its `main` branch. The root-level Vercel configuration specifies:
 
 - Build command: `npm run build`
 - Output directory: `dist`
 - Framework: Vite
 
-The existing production branch remains unchanged.
