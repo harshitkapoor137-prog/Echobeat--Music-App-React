@@ -1,9 +1,9 @@
-// Verified official artist-channel music videos.
-// YouTube watch URLs are embedded through youtube-nocookie.com by the React player.
+// Repository-hosted video assets served by Vite from public/videos/.
+// Add licensed MP4/WebM files using these exact names.
 const VIDEO_SOURCES = {
-  "Starboy": "https://www.youtube.com/watch?v=34Na4j8AVgA",
-  "Save Your Tears": "https://www.youtube.com/watch?v=XXYlFuWEuKI",
-  "Blinding Lights": "https://www.youtube.com/watch?v=4NRXx6U8ABQ"
+  "Starboy": "/videos/starboy.mp4",
+  "Blinding Lights": "/videos/blinding-lights.mp4",
+  "Save Your Tears": "/videos/save-your-tears.mp4"
 };
 
 export default VIDEO_SOURCES;
