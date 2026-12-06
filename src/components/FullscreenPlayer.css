@@ -43,3 +43,6 @@
 .echo-fs-shortcuts span{padding:0 6px;color:#9b83c7}
 .echo-fs-empty{flex:1;display:grid;place-items:center;color:#aaa}
 @media(max-width:760px){.echo-react-fullscreen{padding:16px 18px}.echo-fs-layout{grid-template-columns:1fr;gap:25px;padding:25px 0}.echo-fs-cover{width:min(74vw,380px)}.echo-fs-stage{order:0}.echo-fs-details{order:1}.echo-fs-live-label{font-size:8px;letter-spacing:1.5px}.echo-fs-track-copy{text-align:center}.echo-fs-mode-switch{margin:22px auto}.echo-fs-topbar{grid-template-columns:1fr auto}.echo-fs-live-label{display:none}}
+.echo-fs-video-shell{width:100%;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.echo-fs-video-shell .echo-fs-video{display:block;width:100%;max-height:68vh;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:16px}
+.echo-fs-video-error{overflow-wrap:anywhere;line-height:1.5}
