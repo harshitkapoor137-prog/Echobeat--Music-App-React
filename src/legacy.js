@@ -89,6 +89,11 @@ function songCoverPath(title) {
     return `image/songs/${fileName}.jpg`;
 }
 
+function songAudioPath(title) {
+    const fileName = title.replace(/\?/g, '');
+    return `music/songs/${fileName}.mp3`;
+}
+
 function podcastCoverPath(title) {
     return `image/podcasts/${title}.jpeg`;
 }
@@ -102,7 +107,7 @@ function trackFrom(title, artist) {
         title,
         artist,
         cover: songCoverPath(title),
-        audio: `music/songs/${title}.mp3`,
+        audio: songAudioPath(title),
         video: VIDEO_SOURCES[title] || null,
     };
 }
@@ -291,6 +296,7 @@ loadCustomPlaylists();
 // clicking their quick-card plays them directly instead of opening the
 // playlist page.
 const SINGLE_TRACKS = {
+    khudajaane: trackFrom('Khuda Jaane', 'KK, Vishal-Shekhar'),
     thinking: trackFrom('Thinking Out Loud', 'Ed Sheeran'),
     notion: trackFrom('Notion', 'The Rare Occasions'),
     allthestars: trackFrom('All The Stars', 'Kendrick Lamar, SZA'),
@@ -2431,8 +2437,8 @@ const POPULAR_RADIO_STATIONS = {
             { title: 'So High', artist: 'Sidhu Moose Wala' }
         ]
     },
-    'grwm': {
-        name: 'GRWM',
+    'english-pop-party': {
+        name: 'English Pop Hits',
         songs: [
             { title: 'Espresso', artist: 'Sabrina Carpenter' },
             { title: 'Please Please Please', artist: 'Sabrina Carpenter' },
@@ -2456,7 +2462,8 @@ const ARTIST_RADIO_STATIONS = {
     'arijit-radio': {
         name: 'Arijit Singh Radio', cover: 'image/Arjit singh.jpeg', songs: [
             { title: 'Tum Hi Ho', artist: 'Arijit Singh' }, { title: 'Channa Mereya', artist: 'Arijit Singh' },
-            { title: 'Raabta', artist: 'Arijit Singh' }, { title: 'Agar Tum Saath Ho', artist: 'Alka Yagnik, Arijit Singh' },
+            { title: 'Raabta', artist: 'Arijit Singh' }, { title: 'Ik Vaari Aa', artist: 'Arijit Singh' }, 
+            { title: 'Agar Tum Saath Ho', artist: 'Alka Yagnik, Arijit Singh' },
             { title: 'Ae Dil Hai Mushkil', artist: 'Arijit Singh' }, { title: 'Kesariya', artist: 'Arijit Singh' },
             { title: 'Phir Le Aya Dil', artist: 'Arijit Singh' }, { title: 'Tera Yaar Hoon Main', artist: 'Arijit Singh' },
             { title: 'Tujhe Kitna Chahne Lage', artist: 'Arijit Singh' }, { title: 'Shayad', artist: 'Arijit Singh' },
@@ -2468,6 +2475,7 @@ const ARTIST_RADIO_STATIONS = {
             { title: 'Lover', artist: 'Diljit Dosanjh' }, { title: 'Born to Shine', artist: 'Diljit Dosanjh' },
             { title: 'GOAT', artist: 'Diljit Dosanjh' }, { title: 'Naina', artist: 'Diljit Dosanjh, Badshah' },
             { title: 'Hass Hass', artist: 'Diljit Dosanjh, Sia' }, { title: 'Do You Know', artist: 'Diljit Dosanjh' },
+            { title: 'Ishq Di Baajiyaan', artist: 'Diljit Dosanjh' }, { title: '5 Taara', artist: 'Diljit Dosanjh' },
             { title: 'Backbone', artist: 'Harrdy Sandhu' }, { title: 'Naah', artist: 'Harrdy Sandhu' },
             { title: '295', artist: 'Sidhu Moose Wala' }, { title: 'So High', artist: 'Sidhu Moose Wala' },
             { title: 'Excuses', artist: 'AP Dhillon, Gurinder Gill' }, { title: 'Insane', artist: 'AP Dhillon' }
@@ -2490,7 +2498,7 @@ const ARTIST_RADIO_STATIONS = {
             { title: 'Dil Diyan Gallan', artist: 'Atif Aslam' }, { title: 'Tere Sang Yaara', artist: 'Atif Aslam' },
             { title: 'Woh Lamhe', artist: 'Atif Aslam' }, { title: 'O Saathi', artist: 'Atif Aslam' },
             { title: 'Aadat', artist: 'Atif Aslam' }, { title: 'Piya O Re Piya', artist: 'Atif Aslam, Shreya Ghoshal' },
-            { title: 'Zindagi Aa Raha Hoon Main', artist: 'Atif Aslam' }, { title: 'Kaise Bataaoon', artist: 'KK, Atif Aslam' }
+            { title: 'Zindagi Aa Raha Hoon Main', artist: 'Atif Aslam' }, { title: 'Kaise Bataaoon', artist: 'KK' }
         ]
     },
     'karan-radio': {
@@ -2508,7 +2516,7 @@ const ARTIST_RADIO_STATIONS = {
 Object.entries({ ...POPULAR_RADIO_STATIONS, ...ARTIST_RADIO_STATIONS }).forEach(([key, station]) => {
     PLAYLISTS[key] = {
         title: station.name,
-        cover: station.cover || ({ 'the-weeknd': 'image/The weeknd.jpg', 'english-pop': 'image/Happy vibes.jpg', 'hindi-party': 'image/Arjit singh.jpeg', 'punjabi-party': 'image/Karan Aujla.jpeg', grwm: 'image/grwm.jpg' }[key] || 'image/Starboy.jpg'),
+        cover: station.cover || ({ 'the-weeknd': 'image/The weeknd.jpg', 'english-pop': 'image/ariana album.jpg', 'hindi-party': 'image/Arjit singh.jpeg', 'punjabi-party': 'image/Karan Aujla.jpeg', 'english-pop-party': 'image/pop.jpg' }[key] || 'image/Starboy.jpg'),
         tracks: tracksFromList(station.songs),
         isRadioStation: true
     };
