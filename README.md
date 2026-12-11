@@ -1,82 +1,122 @@
-# EchoBeat — React edition
+# EchoBeat — React Edition
 
-A Vite + React migration of the original EchoBeat music and podcast app. This branch preserves the original interface, original stylesheet, app markup, catalogue, authentication screens, playlists, search, recents, settings, sidebars, and queue behaviours. React owns the app entry point and the upgraded full-screen player.
+EchoBeat is a browser-based music listening application built with **React** and **Vite**. It brings music discovery, playlists and playback controls together in a dark, music-first interface.
+
+This repository contains the React migration of the original EchoBeat application. The original catalogue, app markup, styles and media assets are retained, while React powers the application entry point and the enhanced full-screen player.
+
+## Features
+
+- Music catalogue, search and playlist-oriented navigation.
+- Recommended artist radio stations and popular-hit collections.
+- Liked songs, saved tracks and recently played items.
+- Persistent mini-player and an enhanced full-screen player.
+- Playback queue, previous/next, play/pause, seeking, shuffle and repeat.
+- Volume control and keyboard shortcuts.
+- **Audio and video modes** with playback-position handoff between modes.
+- **Synchronized lyrics preview** in the full-screen player, with the active lyric line highlighted as the track plays.
+- Podcast catalogue and episode playback.
+- Client-side profile, preferences and library interactions.
+
+Lyrics are shown for tracks that have lyric data available. Tracks without lyric data cannot display synchronized lines.
+
+## Technology
+
+- React
+- Vite
+- JavaScript
+- HTML and CSS
+- HTML5 audio and video
+- Git LFS for large media assets
 
 ## Run locally
+
+From the project root:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Build and preview:
+Vite prints the local development URL in the terminal (usually `http://localhost:5173/`).
+
+Create and test a production build:
 
 ```bash
 npm run build
 npm run preview
 ```
 
-## Full-screen player upgrades
+The preview server usually runs at `http://localhost:4173/`.
 
-- Elapsed time and total duration, with seeking.
-- Previous, next, play/pause, shuffle and repeat.
-- Volume control.
-- Audio / video mode switch.
-- Returning from video resumes audio when audio had been playing.
-- Switching tracks while video mode is active returns to the audio view.
-- Keyboard: Space toggles playback, left/right arrows seek five seconds, Escape closes the overlay.
+## Project structure
 
-## Audio, podcasts and video
-
-The original `image/` and `music/` directories remain at the project root. The Vite build copies them into the `dist/` output so original relative asset paths continue working.
-
-Podcast episodes are retained at `music/podcasts/*.mpeg`.
-
-The song MP3 files are stored in Git LFS. **Enable Git LFS in the Vercel project before deploying this branch:** Vercel Dashboard → Project → Settings → Git → Git Large File Storage. Redeploy after enabling it. With LFS disabled, the files checked out for the build may be small pointer files, not playable MP3 audio. See [Vercel Git settings](https://vercel.com/docs/project-configuration/git-settings).
-
-The original repository did not contain local music-video files. EchoBeat now uses a native HTML5 video element inside the React full-screen player; it does not open YouTube or an external browser.
-
-### Add the first three video files
-
-Place authorized 1080p MP4 files in `public/videos/` using these exact names:
-
-- `starboy.mp4`
-- `blinding-lights.mp4`
-- `save-your-tears.mp4`
-
-The mapping is maintained in `src/videoSources.js`. Vite automatically copies `public/videos/` into `dist/videos/` during the build, so the player loads each file from `/videos/<filename>`.
-
-Recommended format: MP4 container, H.264 video, AAC audio, 1920×1080, 24–30 fps, and fast-start metadata. Keep files reasonably compressed: large video files increase clone time, Git LFS usage, build time, deployment size, and video delivery bandwidth.
-
-### Git LFS upload workflow (PowerShell)
-
-The repository's `.gitattributes` tracks `.mp4` and `.webm` files with Git LFS. From the repository root:
-
-```powershell
-# Install / initialise Git LFS once per machine
-git lfs install
-
-# Add the three licensed video files to public/videos/ first
-git add .gitattributes public/videos src/videoSources.js
-git lfs ls-files
-
-# Commit and push the video assets and mapping
-git commit -m "Add hosted EchoBeat music videos"
-git push origin main
-git lfs push origin --all
+```text
+EchoBeat---Music-App/
+├── image/                  # Artwork and image assets
+├── music/                  # Audio tracks and podcast audio
+├── public/
+│   └── videos/             # Locally hosted music videos
+├── src/
+│   ├── components/          # React player components
+│   ├── App.jsx              # React application wrapper
+│   ├── legacy.html          # Original application markup
+│   ├── legacy.js            # Original application behaviour
+│   ├── main.jsx             # React entry point
+│   └── videoSources.js      # Track-to-video filename mapping
+├── index.html
+├── package.json
+├── vite.config.js
+└── vercel.json
 ```
 
-Confirm that `git lfs ls-files` lists each video. If the files were added before the LFS patterns existed, remove them from the Git index and re-add them after tracking is configured (do not delete the local video files).
+The Vite configuration copies the root-level `image/` and `music/` folders into `dist/` during a production build. Files in `public/` are copied to the build output as well.
 
-**Vercel:** In the Vercel project, open Settings → Git → Git Large File Storage and enable LFS support, then redeploy. Vercel must fetch the actual LFS objects during the build; otherwise the deployed paths may contain LFS pointer text instead of playable media. Review your Vercel plan's current deployment/static asset limits before adding large files. GitHub Free currently includes 10 GiB each of LFS storage and monthly bandwidth; repeated playback / downloads consume bandwidth. See [GitHub LFS billing](https://docs.github.com/en/billing/concepts/product-billing/git-lfs) and [Vercel limits](https://vercel.com/docs/limits).
+## Audio, artwork and video assets
 
-Only publish videos you own or have permission to distribute. Files in `public/` are publicly served by the deployed site.
+Keep the original `image/` and `music/` folder structure intact so the app's relative asset paths continue to resolve.
+
+**Asset filenames must match their references exactly, including letter case.** This is especially important on Vercel, which builds on Linux and uses case-sensitive paths. For example, `Pop.jpg` and `pop.jpg` are different filenames.
+
+Podcast audio is stored under `music/podcasts/`.
+
+### Music videos
+
+Place authorized MP4 video files in `public/videos/`. Add each track's exact title-to-file mapping in `src/videoSources.js`. The player requests videos from `/videos/<filename>`; Vite copies the contents of `public/videos/` into `dist/videos/` during the build.
+
+Recommended encoding: MP4 container, H.264 video and AAC audio. Large video files increase Git LFS usage, build time and media delivery bandwidth.
+
+Only add media that you own or have permission to distribute. Files placed in `public/` are publicly accessible from the deployed website.
+
+## Git LFS
+
+Large audio and video assets are tracked with Git LFS. Install and initialise Git LFS on a development machine:
+
+```bash
+git lfs install
+git lfs ls-files
+```
+
+Check that the expected media files appear in the LFS listing before pushing. If a media file was committed before its LFS tracking rule was configured, it may need to be re-added to the Git index after the appropriate pattern is added to `.gitattributes`.
+
+For Vercel deployments, enable Git LFS support in the project's Git settings if the build needs to download LFS-managed media. Verify the current limits and billing terms for your GitHub and Vercel plans before adding large media libraries.
+
+References:
+- [GitHub Git LFS documentation](https://docs.github.com/en/repositories/working-with-files/managing-large-files)
+- [Vercel Git settings](https://vercel.com/docs/project-configuration/git-settings)
 
 ## Vercel deployment
 
-Connect this React repository to Vercel and deploy its `main` branch. The root-level Vercel configuration specifies:
+The project is configured for Vite. The expected deployment settings are:
 
-- Build command: `npm run build`
-- Output directory: `dist`
-- Framework: Vite
+- **Framework preset:** Vite
+- **Build command:** `npm run build`
+- **Output directory:** `dist`
+- **Root directory:** repository root
 
+Connect the repository to Vercel and deploy the intended production branch. After each deployment, test the live site and verify that artwork, audio, videos and lyrics load correctly.
+
+## Notes
+
+- The application is primarily a client-side project; browser storage is not a substitute for a server-side database or secure multi-user authentication.
+- Browser autoplay policies, network conditions, media codecs and missing assets can affect playback.
+- Test media paths on the deployed site, not only on the local development server.

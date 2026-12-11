@@ -6,6 +6,99 @@ const EMPTY = {
   volume: 1, muted: false, shuffle: false, repeat: 'off'
 };
 
+
+// LRCLIB lyrics are line-timed LRC records. Cache successful lookups per track
+// so switching between Audio and Video does not trigger duplicate requests.
+const lyricsCache = new Map();
+
+function parseSyncedLyrics(raw) {
+  if (!raw) return [];
+  const parsed = [];
+  for (const sourceLine of raw.split(/\r?\n/)) {
+    const stamps = [...sourceLine.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];
+    if (!stamps.length) continue;
+    const text = sourceLine.replace(/\[(?:\d{1,2}:\d{2})(?:\.\d{1,3})?\]/g, '').trim();
+    for (const stamp of stamps) {
+      const fraction = stamp[3] ? Number('0.' + stamp[3]) : 0;
+      const time = Number(stamp[1]) * 60 + Number(stamp[2]) + fraction;
+      parsed.push({ time, text });
+    }
+  }
+  return parsed.sort((a, b) => a.time - b.time);
+}
+
+async function fetchTrackLyrics(track, duration, signal) {
+  const cacheKey = [track.title, track.artist, Math.round(duration || 0)].join('::');
+  if (lyricsCache.has(cacheKey)) return lyricsCache.get(cacheKey);
+
+  const params = new URLSearchParams({
+    track_name: track.title,
+    artist_name: track.artist
+  });
+  if (duration > 0 && duration <= 3600) params.set('duration', String(Math.round(duration)));
+
+  const requestOptions = {
+    signal,
+    headers: { 'Lrclib-Client': 'EchoBeat/1.0.0 (https://github.com/harshitkapoor137-prog/Echobeat--Music-App-React)' }
+  };
+
+  let record = null;
+  const exactResponse = await fetch('https://lrclib.net/api/get?' + params.toString(), requestOptions);
+  if (exactResponse.ok) {
+    record = await exactResponse.json();
+  } else if (exactResponse.status !== 404) {
+    throw new Error(exactResponse.status === 429
+      ? 'Lyrics service is temporarily rate-limited. Try again shortly.'
+      : 'Lyrics service could not be reached.');
+  }
+
+  // Exact signature lookup can miss when a local file has a slightly different
+  // duration or metadata. Search is a fallback; accept only a close title/artist match.
+  if (!record?.syncedLyrics) {
+    const searchParams = new URLSearchParams({
+      track_name: track.title,
+      artist_name: track.artist
+    });
+    const searchResponse = await fetch('https://lrclib.net/api/search?' + searchParams.toString(), requestOptions);
+    if (searchResponse.ok) {
+      const results = await searchResponse.json();
+      const normalizedTitle = track.title.toLocaleLowerCase().trim();
+      const normalizedArtist = track.artist.toLocaleLowerCase().trim();
+      record = results.find((item) =>
+        item.syncedLyrics &&
+        item.trackName?.toLocaleLowerCase().trim() === normalizedTitle &&
+        (item.artistName?.toLocaleLowerCase().includes(normalizedArtist) ||
+          normalizedArtist.includes(item.artistName?.toLocaleLowerCase() || '\\0'))
+      ) || null;
+    } else if (searchResponse.status !== 404) {
+      throw new Error(searchResponse.status === 429
+        ? 'Lyrics service is temporarily rate-limited. Try again shortly.'
+        : 'Lyrics service could not be reached.');
+    }
+  }
+
+  const lines = parseSyncedLyrics(record?.syncedLyrics);
+  const result = lines.length ? lines : [];
+  if (result.length) lyricsCache.set(cacheKey, result);
+  return result;
+}
+
+function findActiveLyric(lines, currentTime) {
+  let low = 0;
+  let high = lines.length - 1;
+  let active = -1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    if (lines[middle].time <= currentTime) {
+      active = middle;
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return active;
+}
+
 function formatTime(value) {
   if (!Number.isFinite(value) || value < 0) return '0:00';
   const minutes = Math.floor(value / 60);
@@ -18,6 +111,10 @@ export default function FullscreenPlayer({ legacyReady }) {
   const [mode, setMode] = useState('audio');
   const [player, setPlayer] = useState(EMPTY);
   const [videoError, setVideoError] = useState(false);
+  const [lyrics, setLyrics] = useState([]);
+  const [lyricsStatus, setLyricsStatus] = useState('idle');
+  const [lyricsError, setLyricsError] = useState('');
+  const lyricsListRef = useRef(null);
   const videoRef = useRef(null);
   const resumeAudioAfterVideo = useRef(false);
   const lastTrackKey = useRef(null);
@@ -78,6 +175,46 @@ export default function FullscreenPlayer({ legacyReady }) {
 
   const track = player.track;
   const videoUrl = track?.video || null;
+  const activeLyricIndex = findActiveLyric(lyrics, player.currentTime || 0);
+
+  useEffect(() => {
+    if (!track?.title || !track?.artist) {
+      setLyrics([]);
+      setLyricsStatus('idle');
+      return;
+    }
+
+    const controller = new AbortController();
+    let cancelled = false;
+    setLyrics([]);
+    setLyricsError('');
+    setLyricsStatus('loading');
+
+    fetchTrackLyrics(track, player.duration, controller.signal)
+      .then((lines) => {
+        if (cancelled) return;
+        setLyrics(lines);
+        setLyricsStatus(lines.length ? 'ready' : 'unavailable');
+      })
+      .catch((error) => {
+        if (cancelled || error.name === 'AbortError') return;
+        setLyrics([]);
+        setLyricsError(error.message || 'Could not load lyrics.');
+        setLyricsStatus('error');
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [track?.title, track?.artist, Math.round(player.duration || 0)]);
+
+  useEffect(() => {
+    if (activeLyricIndex < 0 || !lyricsListRef.current) return;
+    const activeLine = lyricsListRef.current.querySelector('.echo-lyric-line.is-active');
+    activeLine?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [activeLyricIndex, lyricsStatus]);
+
   const hasVideo = Boolean(videoUrl);
   const trackKey = track ? track.title + '::' + track.artist : null;
 
@@ -284,6 +421,37 @@ export default function FullscreenPlayer({ legacyReady }) {
               </div>
               <p className="echo-fs-shortcuts">SPACE play/pause <span>·</span> ← / → seek 5 seconds <span>·</span> ESC close</p>
             </div>
+
+            <section className="echo-fs-lyrics" aria-label="Synchronized lyrics">
+              <div className="echo-fs-lyrics-heading">
+                <span>LYRICS</span>
+                {lyricsStatus === 'ready' && <small>SYNCED</small>}
+              </div>
+              <div className="echo-fs-lyrics-window" ref={lyricsListRef} aria-live="off">
+                {lyricsStatus === 'loading' && <p className="echo-fs-lyrics-message">Finding synchronized lyrics…</p>}
+                {lyricsStatus === 'unavailable' && <p className="echo-fs-lyrics-message">Synchronized lyrics are not available for this track.</p>}
+                {lyricsStatus === 'error' && <p className="echo-fs-lyrics-message">{lyricsError}</p>}
+                {lyricsStatus === 'ready' && lyrics.map((line, index) => (
+                  <button
+                    type="button"
+                    key={line.time + '-' + index}
+                    className={'echo-lyric-line' + (index === activeLyricIndex ? ' is-active' : '') + (index < activeLyricIndex ? ' is-past' : '')}
+                    onClick={() => {
+                      if (mode === 'video' && videoRef.current) {
+                        videoRef.current.currentTime = line.time;
+                        pendingVideoTime.current = line.time;
+                      } else {
+                        window.EchoBeatPlayer?.seek?.(line.time);
+                      }
+                    }}
+                    aria-current={index === activeLyricIndex ? 'true' : undefined}
+                    title={'Jump to ' + formatTime(line.time)}
+                  >
+                    {line.text || '♪'}
+                  </button>
+                ))}
+              </div>
+            </section>
           </section>
         </div>
       )}
