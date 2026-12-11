@@ -35,7 +35,7 @@ async function fetchTrackLyrics(track, duration, signal) {
     track_name: track.title,
     artist_name: track.artist
   });
-  if (duration > 0) params.set('duration', String(Math.round(duration)));
+  if (duration > 0 && duration <= 3600) params.set('duration', String(Math.round(duration)));
 
   const requestOptions = {
     signal,
