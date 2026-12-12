@@ -61,3 +61,54 @@
 .echo-lyric-line.is-past{color:#aaa}
 .echo-fs-lyrics-message{color:#929292;font-size:13px;line-height:1.6;text-align:center;padding:34px 12px}
 @media(max-width:760px){.echo-fs-lyrics{margin-top:24px}.echo-fs-lyrics-window{height:190px}.echo-lyric-line{font-size:16px}.echo-lyric-line.is-active{font-size:19px}}
+
+/* Responsive Now Playing — phone and tablet */
+@media (max-width: 900px) {
+ .echo-react-fullscreen { padding:max(12px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom)); overflow-x:hidden; }
+ .echo-fs-layout { width:min(100%,720px); grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:clamp(18px,3vw,34px); align-items:start; padding:22px 0 30px; }
+ .echo-fs-cover { width:min(100%,38vw); }
+ .echo-fs-details { max-width:none; }
+ .echo-fs-lyrics-window { height:clamp(170px,25vh,230px); }
+}
+@media (max-width: 700px) {
+ .echo-react-fullscreen { padding:max(10px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom)); overflow-y:auto; -webkit-overflow-scrolling:touch; }
+ .echo-fs-topbar { min-height:42px; }
+ .echo-fs-brand { font-size:15px; }
+ .echo-fs-mark { width:30px; height:30px; }
+ .echo-fs-close { width:38px; height:38px; }
+ .echo-fs-layout { width:100%; display:flex; flex-direction:column; gap:18px; padding:16px 0 28px; margin:0 auto; }
+ .echo-fs-stage { width:100%; }
+ .echo-fs-cover { width:min(76vw,340px); max-width:100%; max-height:34dvh; aspect-ratio:1; object-fit:contain; border-radius:14px; }
+ .echo-fs-video-shell { width:100%; }
+ .echo-fs-video-shell .echo-fs-video { max-height:34dvh; border-radius:12px; }
+ .echo-fs-details { width:100%; max-width:none; }
+ .echo-fs-track-copy { text-align:left; }
+ .echo-fs-track-copy h1 { font-size:clamp(24px,7vw,32px); margin:7px 0 5px; }
+ .echo-fs-track-copy p { font-size:14px; }
+ .echo-fs-mode-switch { margin:14px 0 16px; }
+ .echo-fs-mode-switch button { min-height:40px; padding:9px 15px; }
+ .echo-fs-transport { padding-top:14px; }
+ .echo-fs-controls { gap:clamp(12px,5vw,26px); margin:16px 0 12px; }
+ .echo-fs-controls button { min-width:34px; min-height:42px; }
+ .echo-fs-controls .echo-fs-play { width:54px; height:54px; min-width:54px; }
+ .echo-fs-volume { max-width:240px; }
+ .echo-fs-shortcuts { display:none; }
+ .echo-fs-lyrics { margin-top:16px; padding:15px 14px 10px; border-radius:16px; }
+ .echo-fs-lyrics-window { height:min(36dvh,280px); min-height:150px; padding:16px 2px; }
+ .echo-lyric-line { font-size:16px; padding:8px 5px; line-height:1.5; }
+ .echo-lyric-line.is-active { font-size:18px; }
+}
+@media (max-width: 380px) {
+ .echo-fs-cover { width:min(70vw,280px); }
+ .echo-fs-track-copy h1 { font-size:24px; }
+ .echo-fs-controls { gap:9px; }
+ .echo-fs-controls button { font-size:17px; padding:6px; }
+ .echo-fs-controls .echo-fs-play { width:50px; height:50px; min-width:50px; }
+}
+@media (orientation:landscape) and (max-height:520px) and (max-width:900px) {
+ .echo-react-fullscreen { overflow-y:auto; }
+ .echo-fs-layout { display:grid; grid-template-columns:minmax(180px,.8fr) minmax(260px,1.2fr); align-items:start; }
+ .echo-fs-cover { width:min(34vw,250px); max-height:62vh; }
+ .echo-fs-video-shell .echo-fs-video { max-height:58vh; }
+ .echo-fs-lyrics-window { height:150px; }
+}
