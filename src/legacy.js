@@ -3205,6 +3205,28 @@ console.log(
     'EchoBeat interactive controls loaded successfully.'
 );
 
+
+/* Mobile navigation mirrors the main app's existing view/search controls. */
+document.querySelectorAll('[data-mobile-view]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const destination = button.dataset.mobileView;
+        document.querySelectorAll('[data-mobile-view]').forEach((item) =>
+            item.classList.toggle('active', item === button)
+        );
+        if (destination === 'home') {
+            goHome();
+        } else if (destination === 'liked') {
+            openPlaylist('liked');
+        } else if (destination === 'search') {
+            const search = document.getElementById('mainSearchInput');
+            search?.focus();
+            search?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        } else if (destination === 'library') {
+            openPlaylist('saved');
+        }
+    });
+});
+
 window.EchoBeatPlayer = {
     getState: () => {
         const track = currentQueue[currentIndex] || null;
