@@ -1,102 +1,36 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './FullscreenPlayer.css';
 
 const EMPTY = {
   track: null, isPlaying: false, currentTime: 0, duration: 0,
-  volume: 1, muted: false, shuffle: false, repeat: 'off'
+  volume: 1, muted: false, shuffle: false, repeat: 'off',
+  relatedTracks: [], upcomingTracks: []
 };
 
 
-// LRCLIB lyrics are line-timed LRC records. Cache successful lookups per track
-// so switching between Audio and Video does not trigger duplicate requests.
-const lyricsCache = new Map();
-
-function parseSyncedLyrics(raw) {
-  if (!raw) return [];
-  const parsed = [];
-  for (const sourceLine of raw.split(/\r?\n/)) {
-    const stamps = [...sourceLine.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];
-    if (!stamps.length) continue;
-    const text = sourceLine.replace(/\[(?:\d{1,2}:\d{2})(?:\.\d{1,3})?\]/g, '').trim();
-    for (const stamp of stamps) {
-      const fraction = stamp[3] ? Number('0.' + stamp[3]) : 0;
-      const time = Number(stamp[1]) * 60 + Number(stamp[2]) + fraction;
-      parsed.push({ time, text });
+function parseLrc(value) {
+  if (!value) return [];
+  const lines = [];
+  const timestampPattern = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+  for (const rawLine of value.split(/\r?\n/)) {
+    const matches = [...rawLine.matchAll(timestampPattern)];
+    const text = rawLine.replace(timestampPattern, '').trim();
+    if (!text || !matches.length) continue;
+    for (const match of matches) {
+      const fraction = match[3] ? Number(`0.${match[3]}`) : 0;
+      lines.push({
+        time: Number(match[1]) * 60 + Number(match[2]) + fraction,
+        text
+      });
     }
   }
-  return parsed.sort((a, b) => a.time - b.time);
+  return lines.sort((a, b) => a.time - b.time);
 }
 
-async function fetchTrackLyrics(track, duration, signal) {
-  const cacheKey = [track.title, track.artist, Math.round(duration || 0)].join('::');
-  if (lyricsCache.has(cacheKey)) return lyricsCache.get(cacheKey);
-
-  const params = new URLSearchParams({
-    track_name: track.title,
-    artist_name: track.artist
-  });
-  if (duration > 0 && duration <= 3600) params.set('duration', String(Math.round(duration)));
-
-  const requestOptions = {
-    signal,
-    headers: { 'Lrclib-Client': 'EchoBeat/1.0.0 (https://github.com/harshitkapoor137-prog/Echobeat--Music-App-React)' }
-  };
-
-  let record = null;
-  const exactResponse = await fetch('https://lrclib.net/api/get?' + params.toString(), requestOptions);
-  if (exactResponse.ok) {
-    record = await exactResponse.json();
-  } else if (exactResponse.status !== 404) {
-    throw new Error(exactResponse.status === 429
-      ? 'Lyrics service is temporarily rate-limited. Try again shortly.'
-      : 'Lyrics service could not be reached.');
-  }
-
-  // Exact signature lookup can miss when a local file has a slightly different
-  // duration or metadata. Search is a fallback; accept only a close title/artist match.
-  if (!record?.syncedLyrics) {
-    const searchParams = new URLSearchParams({
-      track_name: track.title,
-      artist_name: track.artist
-    });
-    const searchResponse = await fetch('https://lrclib.net/api/search?' + searchParams.toString(), requestOptions);
-    if (searchResponse.ok) {
-      const results = await searchResponse.json();
-      const normalizedTitle = track.title.toLocaleLowerCase().trim();
-      const normalizedArtist = track.artist.toLocaleLowerCase().trim();
-      record = results.find((item) =>
-        item.syncedLyrics &&
-        item.trackName?.toLocaleLowerCase().trim() === normalizedTitle &&
-        (item.artistName?.toLocaleLowerCase().includes(normalizedArtist) ||
-          normalizedArtist.includes(item.artistName?.toLocaleLowerCase() || '\\0'))
-      ) || null;
-    } else if (searchResponse.status !== 404) {
-      throw new Error(searchResponse.status === 429
-        ? 'Lyrics service is temporarily rate-limited. Try again shortly.'
-        : 'Lyrics service could not be reached.');
-    }
-  }
-
-  const lines = parseSyncedLyrics(record?.syncedLyrics);
-  const result = lines.length ? lines : [];
-  if (result.length) lyricsCache.set(cacheKey, result);
-  return result;
-}
-
-function findActiveLyric(lines, currentTime) {
-  let low = 0;
-  let high = lines.length - 1;
-  let active = -1;
-  while (low <= high) {
-    const middle = Math.floor((low + high) / 2);
-    if (lines[middle].time <= currentTime) {
-      active = middle;
-      low = middle + 1;
-    } else {
-      high = middle - 1;
-    }
-  }
-  return active;
+function normalizeLyricsResult(result) {
+  if (!result) return { lines: [], plain: '' };
+  const synced = parseLrc(result.syncedLyrics);
+  return { lines: synced, plain: result.plainLyrics || '' };
 }
 
 function formatTime(value) {
@@ -111,14 +45,14 @@ export default function FullscreenPlayer({ legacyReady }) {
   const [mode, setMode] = useState('audio');
   const [player, setPlayer] = useState(EMPTY);
   const [videoError, setVideoError] = useState(false);
-  const [lyrics, setLyrics] = useState([]);
+  const [lyrics, setLyrics] = useState({ lines: [], plain: '' });
   const [lyricsStatus, setLyricsStatus] = useState('idle');
-  const [lyricsError, setLyricsError] = useState('');
-  const lyricsListRef = useRef(null);
+  const [lyricsHovered, setLyricsHovered] = useState(false);
+  const lyricsWindowRef = useRef(null);
   const videoRef = useRef(null);
+  const requestVideoFullscreen = useRef(false);
   const resumeAudioAfterVideo = useRef(false);
   const lastTrackKey = useRef(null);
-  const pendingVideoTime = useRef(0);
 
   const sync = useCallback((event) => {
     setPlayer(event?.detail || window.EchoBeatPlayer?.getState?.() || EMPTY);
@@ -128,7 +62,6 @@ export default function FullscreenPlayer({ legacyReady }) {
     const onOpen = () => {
       sync();
       resumeAudioAfterVideo.current = false;
-      pendingVideoTime.current = 0;
       setMode('audio');
       setVideoError(false);
       setOpen(true);
@@ -136,8 +69,8 @@ export default function FullscreenPlayer({ legacyReady }) {
     const onOpenVideo = () => {
       const current = window.EchoBeatPlayer?.getState?.() || EMPTY;
       setPlayer(current);
-      resumeAudioAfterVideo.current = true;
-      pendingVideoTime.current = Number(current.currentTime) || 0;
+      resumeAudioAfterVideo.current = Boolean(current.isPlaying);
+      requestVideoFullscreen.current = true;
       setVideoError(false);
       setMode('video');
       setOpen(true);
@@ -174,49 +107,99 @@ export default function FullscreenPlayer({ legacyReady }) {
   }, [open, mode, player.currentTime]);
 
   const track = player.track;
+  const artists = String(track?.artist || '').split(',').map((name) => name.trim()).filter(Boolean);
+  const relatedTracks = Array.isArray(player.relatedTracks) ? player.relatedTracks : [];
+  const upcomingTracks = Array.isArray(player.upcomingTracks) ? player.upcomingTracks : [];
   const videoUrl = track?.video || null;
-  const activeLyricIndex = findActiveLyric(lyrics, player.currentTime || 0);
+  const hasVideo = Boolean(videoUrl);
+  const trackKey = track ? track.title + '::' + track.artist : null;
 
   useEffect(() => {
-    if (!track?.title || !track?.artist) {
-      setLyrics([]);
+    if (!open || !track?.title || !track?.artist || track.audio?.includes('/podcasts/')) {
+      setLyrics({ lines: [], plain: '' });
       setLyricsStatus('idle');
       return;
     }
 
     const controller = new AbortController();
-    let cancelled = false;
-    setLyrics([]);
-    setLyricsError('');
-    setLyricsStatus('loading');
-
-    fetchTrackLyrics(track, player.duration, controller.signal)
-      .then((lines) => {
-        if (cancelled) return;
-        setLyrics(lines);
-        setLyricsStatus(lines.length ? 'ready' : 'unavailable');
-      })
-      .catch((error) => {
-        if (cancelled || error.name === 'AbortError') return;
-        setLyrics([]);
-        setLyricsError(error.message || 'Could not load lyrics.');
-        setLyricsStatus('error');
+    const loadLyrics = async () => {
+      setLyrics({ lines: [], plain: '' });
+      setLyricsStatus('loading');
+      const params = new URLSearchParams({
+        track_name: track.title,
+        artist_name: track.artist
       });
+      if (Number.isFinite(player.duration) && player.duration > 0) {
+        params.set('duration', String(Math.round(player.duration)));
+      }
 
-    return () => {
-      cancelled = true;
-      controller.abort();
+      try {
+        let result = null;
+        const exactResponse = await fetch(`https://lrclib.net/api/get?${params.toString()}`, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' }
+        });
+        if (exactResponse.ok) result = await exactResponse.json();
+
+        if (!result || (!result.syncedLyrics && !result.plainLyrics)) {
+          const searchResponse = await fetch(`https://lrclib.net/api/search?${params.toString()}`, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' }
+          });
+          if (searchResponse.ok) {
+            const matches = await searchResponse.json();
+            const title = track.title.trim().toLowerCase();
+            const artist = track.artist.trim().toLowerCase();
+            result = matches.find((item) =>
+              item.trackName?.trim().toLowerCase() === title &&
+              item.artistName?.trim().toLowerCase() === artist
+            ) || matches[0] || null;
+          }
+        }
+
+        if (controller.signal.aborted) return;
+        const normalized = normalizeLyricsResult(result);
+        setLyrics(normalized);
+        setLyricsStatus(normalized.lines.length || normalized.plain ? 'ready' : 'not-found');
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          setLyricsStatus('error');
+        }
+      }
     };
-  }, [track?.title, track?.artist, Math.round(player.duration || 0)]);
 
+    loadLyrics();
+    return () => controller.abort();
+  }, [open, mode, trackKey, track?.audio, player.duration]);
+
+  const activeLyricIndex = useMemo(() => {
+    let active = -1;
+    for (let i = 0; i < lyrics.lines.length; i += 1) {
+      if (lyrics.lines[i].time <= (player.currentTime || 0)) active = i;
+      else break;
+    }
+    return active;
+  }, [lyrics.lines, player.currentTime]);
+
+  // Follow the current lyric only while the user is hovering over the lyrics panel.
+  // Entering the panel immediately brings the currently active line into view;
+  // subsequent playback updates keep it centered until the pointer leaves.
   useEffect(() => {
-    if (activeLyricIndex < 0 || !lyricsListRef.current) return;
-    const activeLine = lyricsListRef.current.querySelector('.echo-lyric-line.is-active');
-    activeLine?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [activeLyricIndex, lyricsStatus]);
+    const container = lyricsWindowRef.current;
+    if (!lyricsHovered || activeLyricIndex < 0 || !container) return;
 
-  const hasVideo = Boolean(videoUrl);
-  const trackKey = track ? track.title + '::' + track.artist : null;
+    const activeLine = container.querySelector(`[data-lyric-index="${activeLyricIndex}"]`);
+    if (!activeLine) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const activeRect = activeLine.getBoundingClientRect();
+    const targetTop = container.scrollTop + activeRect.top - containerRect.top
+      - (container.clientHeight / 2) + (activeRect.height / 2);
+    container.scrollTo({
+      top: Math.max(0, targetTop),
+      behavior: 'smooth'
+    });
+  }, [lyricsHovered, activeLyricIndex]);
 
   useEffect(() => {
     if (lastTrackKey.current && trackKey && lastTrackKey.current !== trackKey && mode === 'video') {
@@ -227,78 +210,74 @@ export default function FullscreenPlayer({ legacyReady }) {
     lastTrackKey.current = trackKey;
   }, [trackKey, mode]);
 
-  // Keep exactly one media element audible. On entering video mode, transfer
-  // the MP3 playhead to the video before allowing the video to play.
   useEffect(() => {
     if (mode !== 'video' || !hasVideo) return;
-
     window.EchoBeatPlayer?.pause?.();
     setVideoError(false);
-
     const video = videoRef.current;
     if (!video) return;
 
     const startVideo = () => {
-      const target = Math.max(0, pendingVideoTime.current || 0);
+      const targetTime = Math.max(0, Number(player.currentTime) || 0);
       if (Number.isFinite(video.duration) && video.duration > 0) {
-        video.currentTime = Math.min(target, video.duration);
-      } else {
-        video.currentTime = target;
+        try { video.currentTime = Math.min(targetTime, video.duration); } catch {}
       }
       video.play().catch(() => setVideoError(true));
+
+      // Fullscreen the video element itself, never the React app/player shell.
+      if (requestVideoFullscreen.current && window.matchMedia('(max-width: 700px)').matches) {
+        requestVideoFullscreen.current = false;
+        if (typeof video.webkitEnterFullscreen === 'function') {
+          try { video.webkitEnterFullscreen(); } catch {}
+        } else if (typeof video.requestFullscreen === 'function') {
+          video.requestFullscreen().catch(() => {});
+        }
+      }
     };
 
-    if (video.readyState >= 1) {
-      startVideo();
-    } else {
-      video.addEventListener('loadedmetadata', startVideo, { once: true });
-      return () => video.removeEventListener('loadedmetadata', startVideo);
-    }
+    if (video.readyState >= 1) startVideo();
+    else video.addEventListener('loadedmetadata', startVideo, { once: true });
+    return () => video.removeEventListener('loadedmetadata', startVideo);
   }, [mode, hasVideo, videoUrl]);
 
-  const switchToAudio = () => {
-    const video = videoRef.current;
-    const resumeAt = video ? (Number(video.currentTime) || 0) : (Number(player.currentTime) || 0);
-
-    if (video) video.pause();
-
-    // The legacy MP3 element is the audio-mode clock/source.
-    window.EchoBeatPlayer?.seek?.(resumeAt);
-    setPlayer((previous) => ({ ...previous, currentTime: resumeAt }));
-    setMode('audio');
-
-    if (resumeAudioAfterVideo.current) {
-      window.EchoBeatPlayer?.play?.();
-    }
-    resumeAudioAfterVideo.current = false;
-  };
-
   const close = () => {
-    if (mode === 'video') {
-      switchToAudio();
-    } else {
-      resumeAudioAfterVideo.current = false;
+    if (mode === 'video' && videoRef.current) {
+      videoRef.current.pause();
+      if (document.fullscreenElement === videoRef.current) document.exitFullscreen?.().catch?.(() => {});
     }
+    if (mode === 'video' && resumeAudioAfterVideo.current) window.EchoBeatPlayer?.play?.();
+    resumeAudioAfterVideo.current = false;
+    setMode('audio');
     setOpen(false);
   };
 
   const toggleVideo = () => {
     if (mode === 'audio') {
-      const current = window.EchoBeatPlayer?.getState?.() || player;
-      pendingVideoTime.current = Number(current.currentTime) || 0;
-      resumeAudioAfterVideo.current = true;
+      resumeAudioAfterVideo.current = Boolean(player.isPlaying);
       window.EchoBeatPlayer?.pause?.();
+      setPlayer((current) => ({ ...current, isPlaying: false }));
+
+      requestVideoFullscreen.current = true;
       setVideoError(false);
       setMode('video');
     } else {
-      switchToAudio();
+      const video = videoRef.current;
+      const currentTime = Number(video?.currentTime ?? player.currentTime) || 0;
+      const wasPlaying = Boolean(video && !video.paused && !video.ended);
+      if (video) video.pause();
+      window.EchoBeatPlayer?.seek?.(currentTime);
+      setPlayer((current) => ({ ...current, currentTime, isPlaying: false }));
+      setMode('audio');
+      if (wasPlaying || resumeAudioAfterVideo.current) window.EchoBeatPlayer?.play?.();
+      resumeAudioAfterVideo.current = false;
+      if (document.fullscreenElement === video) document.exitFullscreen?.().catch?.(() => {});
     }
   };
 
   if (!open) return null;
 
   return (
-    <div className="echo-react-fullscreen" role="dialog" aria-modal="true" aria-label="Now playing">
+    <div className="echo-react-fullscreen" data-mode={mode} role="dialog" aria-modal="true" aria-label="Now playing">
       <div className="echo-fs-topbar">
         <div className="echo-fs-brand"><span className="echo-fs-mark">E</span><span>EchoBeat</span></div>
         <div className="echo-fs-live-label">NOW PLAYING</div>
@@ -327,18 +306,29 @@ export default function FullscreenPlayer({ legacyReady }) {
                   preload="metadata"
                   onError={() => setVideoError(true)}
                   onCanPlay={() => setVideoError(false)}
+                  onLoadedMetadata={(event) => {
+                    const video = event.currentTarget;
+                    const target = Math.max(0, Number(player.currentTime) || 0);
+                    if (target > 0 && Number.isFinite(video.duration)) {
+                      try { video.currentTime = Math.min(target, video.duration); } catch {}
+                    }
+                    video.play().catch(() => setVideoError(true));
+                  }}
                   onTimeUpdate={(event) => {
                     const video = event.currentTarget;
-                    pendingVideoTime.current = video.currentTime;
-                    setPlayer((previous) => ({
-                      ...previous,
-                      currentTime: video.currentTime,
-                      duration: Number.isFinite(video.duration) ? video.duration : previous.duration,
-                      isPlaying: !video.paused
+                    setPlayer((current) => ({
+                      ...current,
+                      currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
+                      duration: Number.isFinite(video.duration) ? video.duration : current.duration,
+                      isPlaying: !video.paused && !video.ended
                     }));
                   }}
-                  onPlay={() => setPlayer((previous) => ({ ...previous, isPlaying: true }))}
-                  onPause={() => setPlayer((previous) => ({ ...previous, isPlaying: false }))}
+                  onPlay={() => setPlayer((current) => ({ ...current, isPlaying: true }))}
+                  onPause={() => {
+                    resumeAudioAfterVideo.current = false;
+                    setPlayer((current) => ({ ...current, isPlaying: false }));
+                  }}
+                  onEnded={() => setPlayer((current) => ({ ...current, isPlaying: false }))}
                 >
                   Your browser does not support HTML5 video.
                 </video>
@@ -351,13 +341,14 @@ export default function FullscreenPlayer({ legacyReady }) {
             ) : (
               <div className="echo-fs-video-empty">
                 <i className="fa-solid fa-video-slash" />
-                <h2>Video for this song unavailable</h2>
+                <h2>No video file added yet</h2>
+                <p>Add the licensed video file for this track to <code>public/videos/</code>, then push it to GitHub and redeploy.</p>
               </div>
             )}
           </section>
 
           <section className="echo-fs-details">
-            <div className="echo-fs-track-copy">
+            <div className="echo-fs-track-copy" style={{ "--echo-track-cover": `url("${track.cover}")` }}>
               <span className="echo-fs-kicker">{track.audio?.includes('/podcasts/') ? 'PODCAST EPISODE' : 'YOUR SOUNDTRACK'}</span>
               <h1>{track.title}</h1>
               <p>{track.artist}</p>
@@ -385,12 +376,12 @@ export default function FullscreenPlayer({ legacyReady }) {
                 step="0.1"
                 value={Math.min(player.currentTime || 0, player.duration || 1)}
                 onChange={(event) => {
-                  const nextTime = Number(event.target.value);
+                  const seconds = Number(event.target.value);
                   if (mode === 'video' && videoRef.current) {
-                    videoRef.current.currentTime = nextTime;
-                    pendingVideoTime.current = nextTime;
+                    videoRef.current.currentTime = seconds;
+                    setPlayer((current) => ({ ...current, currentTime: seconds }));
                   } else {
-                    window.EchoBeatPlayer?.seek?.(nextTime);
+                    window.EchoBeatPlayer?.seek?.(seconds);
                   }
                 }}
                 aria-label="Seek through current track"
@@ -403,7 +394,15 @@ export default function FullscreenPlayer({ legacyReady }) {
                 <button type="button" aria-label="Previous track" title="Previous track" onClick={() => window.EchoBeatPlayer?.previous?.()}>
                   <i className="fa-solid fa-backward-step" />
                 </button>
-                <button type="button" className="echo-fs-play" aria-label={player.isPlaying ? 'Pause' : 'Play'} onClick={() => window.EchoBeatPlayer?.toggle?.()} disabled={mode === 'video' && hasVideo}>
+                <button type="button" className="echo-fs-play" aria-label={player.isPlaying ? 'Pause' : 'Play'} onClick={() => {
+                    if (mode === 'video' && videoRef.current) {
+                      const video = videoRef.current;
+                      if (video.paused) video.play().catch(() => setVideoError(true));
+                      else video.pause();
+                    } else {
+                      window.EchoBeatPlayer?.toggle?.();
+                    }
+                  }}>
                   <i className={'fa-solid ' + (player.isPlaying ? 'fa-pause' : 'fa-play')} />
                 </button>
                 <button type="button" aria-label="Next track" title="Next track" onClick={() => window.EchoBeatPlayer?.next?.()}>
@@ -422,37 +421,131 @@ export default function FullscreenPlayer({ legacyReady }) {
               <p className="echo-fs-shortcuts">SPACE play/pause <span>·</span> ← / → seek 5 seconds <span>·</span> ESC close</p>
             </div>
 
-            <section className="echo-fs-lyrics" aria-label="Synchronized lyrics">
-              <div className="echo-fs-lyrics-heading">
-                <span>LYRICS</span>
-                {lyricsStatus === 'ready' && <small>SYNCED</small>}
-              </div>
-              <div className="echo-fs-lyrics-window" ref={lyricsListRef} aria-live="off">
-                {lyricsStatus === 'loading' && <p className="echo-fs-lyrics-message">Finding synchronized lyrics…</p>}
-                {lyricsStatus === 'unavailable' && <p className="echo-fs-lyrics-message">Synchronized lyrics are not available for this track.</p>}
-                {lyricsStatus === 'error' && <p className="echo-fs-lyrics-message">{lyricsError}</p>}
-                {lyricsStatus === 'ready' && lyrics.map((line, index) => (
-                  <button
-                    type="button"
-                    key={line.time + '-' + index}
-                    className={'echo-lyric-line' + (index === activeLyricIndex ? ' is-active' : '') + (index < activeLyricIndex ? ' is-past' : '')}
-                    onClick={() => {
-                      if (mode === 'video' && videoRef.current) {
-                        videoRef.current.currentTime = line.time;
-                        pendingVideoTime.current = line.time;
-                      } else {
-                        window.EchoBeatPlayer?.seek?.(line.time);
-                      }
-                    }}
-                    aria-current={index === activeLyricIndex ? 'true' : undefined}
-                    title={'Jump to ' + formatTime(line.time)}
-                  >
-                    {line.text || '♪'}
-                  </button>
-                ))}
-              </div>
-            </section>
+            {(mode === 'audio' || mode === 'video') && (
+              <section className="echo-fs-lyrics" aria-label="Lyrics">
+                <div className="echo-fs-lyrics-heading">
+                  <span>LYRICS</span>
+                  <small>{lyricsStatus === 'loading' ? 'FINDING LYRICS' : 'NOW PLAYING'}</small>
+                </div>
+                <div
+                  className="echo-fs-lyrics-window"
+                  ref={lyricsWindowRef}
+                  onMouseEnter={() => setLyricsHovered(true)}
+                  onMouseLeave={() => setLyricsHovered(false)}
+                >
+                  {lyricsStatus === 'loading' ? (
+                    <p className="echo-fs-lyrics-message">Finding synchronized lyrics…</p>
+                  ) : lyrics.lines.length ? (
+                    lyrics.lines.map((line, index) => (
+                      <button
+                        type="button"
+                        key={`${line.time}-${index}`}
+                        data-lyric-index={index}
+                        className={`echo-lyric-line${index === activeLyricIndex ? ' is-active' : ''}${index < activeLyricIndex ? ' is-past' : ''}`}
+                        onClick={() => {
+                          if (mode === 'video' && videoRef.current) {
+                            videoRef.current.currentTime = line.time;
+                            setPlayer((current) => ({ ...current, currentTime: line.time }));
+                          } else {
+                            window.EchoBeatPlayer?.seek?.(line.time);
+                          }
+                        }}
+                        aria-current={index === activeLyricIndex ? 'true' : undefined}
+                      >
+                        {line.text}
+                      </button>
+                    ))
+                  ) : lyrics.plain ? (
+                    lyrics.plain.split(/\r?\n/).filter(Boolean).map((line, index) => (
+                      <p className="echo-lyric-line is-plain" key={index}>{line}</p>
+                    ))
+                  ) : (
+                    <p className="echo-fs-lyrics-message">
+                      {lyricsStatus === 'error' ? 'Lyrics could not be loaded. Check your connection and try again.' : 'Lyrics aren’t available for this track yet.'}
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
           </section>
+
+          <section className="echo-fs-library-panels" aria-label="Track information and recommendations">
+            <article className="echo-fs-panel echo-fs-artist-panel">
+              <div className="echo-fs-panel-heading">
+                <span className="echo-fs-panel-eyebrow">ARTIST</span>
+                <h2>About the artist</h2>
+              </div>
+              <div className="echo-fs-artist-content">
+                <img src={track.cover || 'image/EchoBeat.png'} alt="" />
+                <div>
+                  {artists.length ? artists.map((artist) => <h3 key={artist}>{artist}</h3>) : <h3>Artist information unavailable</h3>}
+                  <p>{artists.length > 1 ? 'Artists featured on this track' : 'Artist credited on this track'}</p>
+                </div>
+              </div>
+            </article>
+
+            <article className="echo-fs-panel">
+              <div className="echo-fs-panel-heading">
+                <span className="echo-fs-panel-eyebrow">TRACK DETAILS</span>
+                <h2>Credits</h2>
+              </div>
+              {artists.length ? (
+                <div className="echo-fs-credit-list">
+                  {artists.map((artist, index) => (
+                    <div className="echo-fs-credit-row" key={artist}>
+                      <span><strong>{artist}</strong><small>{artists.length > 1 ? 'Performing artist' : 'Primary artist'}</small></span>
+                      <span className="echo-fs-credit-role">{index === 0 ? 'Artist' : 'Featured'}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="echo-fs-panel-empty">Artist credits are unavailable for this track.</p>}
+            </article>
+
+            <article className="echo-fs-panel">
+              <div className="echo-fs-panel-heading">
+                <span className="echo-fs-panel-eyebrow">BASED ON THIS TRACK</span>
+                <h2>Related music videos</h2>
+              </div>
+              {relatedTracks.length ? (
+                <div className="echo-fs-related-grid">
+                  {relatedTracks.map((item, index) => (
+                    <button className="echo-fs-list-item" type="button" key={`${item.title}-${item.artist}`}
+                      onClick={() => { window.EchoBeatPlayer?.playTrack?.(item); setMode('audio'); }}
+                      title={`Play ${item.title} by ${item.artist}`}>
+                      <span className="echo-fs-list-index">{String(index + 1).padStart(2, '0')}</span>
+                      <img src={item.cover || 'image/EchoBeat.png'} alt="" loading="lazy"
+                        onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = 'image/EchoBeat.png'; }} />
+                      <span className="echo-fs-list-copy"><strong>{item.title}</strong><small>{item.artist}</small></span>
+                      <span className="echo-fs-list-action"><i className="fa-solid fa-play" /></span>
+                    </button>
+                  ))}
+                </div>
+              ) : <p className="echo-fs-panel-empty">More related songs will appear as your music library grows.</p>}
+            </article>
+
+            <article className="echo-fs-panel">
+              <div className="echo-fs-panel-heading">
+                <span className="echo-fs-panel-eyebrow">UP NEXT</span>
+                <h2>Next in queue</h2>
+              </div>
+              {upcomingTracks.length ? (
+                <div className="echo-fs-queue-list">
+                  {upcomingTracks.map((item, index) => (
+                    <button className="echo-fs-list-item" type="button" key={`${item.title}-${item.artist}-${item.queueIndex}`}
+                      onClick={() => { window.EchoBeatPlayer?.playQueueTrack?.(item.queueIndex); setMode('audio'); }}
+                      title={`Play ${item.title} by ${item.artist}`}>
+                      <span className="echo-fs-list-index">{String(index + 1).padStart(2, '0')}</span>
+                      <img src={item.cover || 'image/EchoBeat.png'} alt="" loading="lazy"
+                        onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = 'image/EchoBeat.png'; }} />
+                      <span className="echo-fs-list-copy"><strong>{item.title}</strong><small>{item.artist}</small></span>
+                      <span className="echo-fs-list-action"><i className="fa-solid fa-play" /></span>
+                    </button>
+                  ))}
+                </div>
+              ) : <p className="echo-fs-panel-empty">No upcoming songs in the queue.</p>}
+            </article>
+          </section>
+
         </div>
       )}
     </div>

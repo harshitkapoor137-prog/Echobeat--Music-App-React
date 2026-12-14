@@ -71,6 +71,10 @@ EchoBeat---Music-App/
 
 The Vite configuration copies the root-level `image/` and `music/` folders into `dist/` during a production build. Files in `public/` are copied to the build output as well.
 
+## Responsive design
+
+The interface includes responsive layouts for desktop, tablet landscape, tablet portrait and mobile phones. On touch-sized screens, navigation moves to a bottom bar, the mini-player becomes compact and stays above navigation, and the fullscreen player and synchronized lyrics stack vertically. Landscape phone layouts use a compact side-by-side player when sufficient height is available. Test portrait and landscape orientations on real devices because browser safe areas, address bars and media controls vary by platform.
+
 ## Audio, artwork and video assets
 
 Keep the original `image/` and `music/` folder structure intact so the app's relative asset paths continue to resolve.
