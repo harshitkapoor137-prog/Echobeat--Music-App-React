@@ -325,22 +325,23 @@
 
 
                 <div id="userPlaylistSidebar" class="user-playlist-sidebar" aria-label="Your playlists"></div>
-                <nav class="mobile-bottom-nav" aria-label="Primary navigation">
-                    <button type="button" class="mobile-nav-item active" data-mobile-view="home" aria-label="Home">
-                        <i class="fa-solid fa-house"></i><span>Home</span>
-                    </button>
-                    <button type="button" class="mobile-nav-item" data-mobile-view="liked" aria-label="Liked songs">
-                        <i class="fa-solid fa-heart"></i><span>Liked</span>
-                    </button>
-                    <button type="button" class="mobile-nav-item" data-mobile-view="search" aria-label="Search">
-                        <i class="fa-solid fa-magnifying-glass"></i><span>Search</span>
-                    </button>
-                    <button type="button" class="mobile-nav-item" data-mobile-view="library" aria-label="Your library">
-                        <i class="fa-solid fa-book"></i><span>Library</span>
-                    </button>
-                </nav>
 
             </div>
+
+            <nav class="mobile-bottom-nav" aria-label="Main navigation">
+                <button type="button" class="mobile-nav-item active" id="mobileNavHome" aria-label="Home" aria-current="page">
+                    <i class="fa-solid fa-house"></i><span>Home</span>
+                </button>
+                <button type="button" class="mobile-nav-item" id="mobileNavSearch" aria-label="Search">
+                    <i class="fa-solid fa-magnifying-glass"></i><span>Search</span>
+                </button>
+                <button type="button" class="mobile-nav-item" id="mobileNavLibrary" aria-label="Your Library">
+                    <i class="fa-solid fa-book-open"></i><span>Your Library</span>
+                </button>
+                <button type="button" class="mobile-nav-item" id="mobileNavCreate" aria-label="Create playlist">
+                    <i class="fa-solid fa-plus"></i><span>Create</span>
+                </button>
+            </nav>
 
         </aside>
 
@@ -425,21 +426,7 @@
                 <section class="content">
 
                   <div id="homeView" class="page-view">
-
-                    <section class="home-announcement" aria-label="Featured announcement">
-                        <div class="announcement-art">
-                            <img src="image/atif album.jpg" alt="Featured music artwork">
-                            <div class="announcement-art-copy"><span>NOW PLAYING ON</span><strong>EchoBeat</strong></div>
-                        </div>
-                        <div class="announcement-copy">
-                            <div class="announcement-byline"><img src="image/atif album.jpg" alt=""><div><strong>EchoBeat Picks</strong><span>Announcement</span></div></div>
-                            <h1>Your next favourite song starts here.</h1>
-                            <p>Discover music, build your playlists, and keep the good tunes going.</p>
-                            <button type="button" class="announcement-action" id="exploreMusicBtn">Explore music</button>
-                        </div>
-                    </section>
-
-                    <div class="home-filter-pills" role="group" aria-label="Filter home content">
+<div class="home-filter-pills" role="group" aria-label="Filter home content">
                         <button type="button" class="home-filter-pill active" data-home-filter="all">All</button>
                         <button type="button" class="home-filter-pill" data-home-filter="music">Music</button>
                         <button type="button" class="home-filter-pill" data-home-filter="podcasts">Podcasts</button>
@@ -479,9 +466,9 @@
                                 <h3>The Weeknd Radio</h3>
                                 <p>The Weeknd, The Neighbourhood, Arctic Monkeys, Maroon 5 and more</p>
                             </article>
-                            <article class="card popular-station-card" data-radio-station="english-pop" role="button" tabindex="0" aria-label="Play English Party Hits">
-                                <img src="image/ariana album.jpg" alt="English Party Hits">
-                                <h3>English Party Hits</h3>
+                            <article class="card popular-station-card" data-radio-station="english-pop" role="button" tabindex="0" aria-label="Play English Pop Party">
+                                <img src="image/ariana album.jpg" alt="English Pop Party">
+                                <h3>English Pop Party</h3>
                                 <p>Dua Lipa, Harry Styles, Charlie Puth and more</p>
                             </article>
                             <article class="card popular-station-card" data-radio-station="hindi-party" role="button" tabindex="0" aria-label="Play Hindi Party Anthems">
@@ -494,8 +481,8 @@
                                 <h3>Punjabi Party Anthems</h3>
                                 <p>Diljit Dosanjh, Karan Aujla, AP Dhillon, Shubh and more</p>
                             </article>
-                            <article class="card popular-station-card" data-radio-station="english-pop-party" role="button" tabindex="0" aria-label="Play English Pop">
-                                <img src="image/pop.jpg" alt="English Pop">
+                            <article class="card popular-station-card" data-radio-station="grwm" role="button" tabindex="0" aria-label="Play GRWM">
+                                <img src="image/pop.jpg" alt="English Pop playlist">
                                 <h3>English Pop</h3>
                                 <p>Get ready, glow up, and own the moment</p>
                             </article>
@@ -566,6 +553,23 @@
                   </div>
                   <!-- /#homeView -->
 
+
+                  <!-- Your Library view -->
+                  <div id="libraryView" class="page-view" hidden>
+                    <section class="mobile-library-page">
+                      <div class="mobile-library-heading">
+                        <div>
+                          <span class="playlist-kicker">YOUR COLLECTION</span>
+                          <h1>Your Library</h1>
+                        </div>
+                        <button type="button" class="library-create-button" id="libraryCreatePlaylistBtn" aria-label="Create playlist">
+                          <i class="fa-solid fa-plus"></i>
+                        </button>
+                      </div>
+                      <div id="libraryPlaylistGrid" class="mobile-library-grid" aria-label="Your playlists"></div>
+                    </section>
+                  </div>
+
                   <!-- Playlist detail view -->
                   <div id="playlistView" class="page-view" hidden>
 
@@ -573,12 +577,14 @@
                             <img id="playlistCover" src="image/Liked.jpg" alt="">
                             <div>
                                 <span class="playlist-kicker">Playlist</span>
-                                <h1 id="playlistTitle">Liked Songs</h1>
-                                <p id="playlistMeta">10 songs</p>
-                                <div class="playlist-hero-actions">
+                                <div class="playlist-title-row">
+                                    <h1 id="playlistTitle">Liked Songs</h1>
                                     <button type="button" class="play-all-btn" id="playAllBtn">
                                         <i class="fa-solid fa-play"></i> Play
                                     </button>
+                                </div>
+                                <p id="playlistMeta">10 songs</p>
+                                <div class="playlist-hero-actions">
                                     <button type="button" class="add-songs-btn" id="addSongsBtn" hidden>
                                         <i class="fa-solid fa-plus"></i> Add songs
                                     </button>

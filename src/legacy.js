@@ -30,6 +30,7 @@ const profileBtn = document.getElementById('profileBtn');
 const profileDropdown = document.getElementById('profileDropdown');
 const homeView = document.getElementById('homeView');
 const playlistView = document.getElementById('playlistView');
+const libraryView = document.getElementById('libraryView');
 const profileView = document.getElementById('profileView');
 const settingsView = document.getElementById('settingsView');
 const profileAvatarLg = document.getElementById('profileAvatarLg');
@@ -296,7 +297,6 @@ loadCustomPlaylists();
 // clicking their quick-card plays them directly instead of opening the
 // playlist page.
 const SINGLE_TRACKS = {
-    khudajaane: trackFrom('Khuda Jaane', 'KK, Vishal-Shekhar'),
     thinking: trackFrom('Thinking Out Loud', 'Ed Sheeran'),
     notion: trackFrom('Notion', 'The Rare Occasions'),
     allthestars: trackFrom('All The Stars', 'Kendrick Lamar, SZA'),
@@ -546,7 +546,12 @@ const emitEchoBeatPlayerState = () => {
         volume: audioPlayer.volume,
         muted: audioPlayer.muted,
         shuffle: isShuffleOn,
-        repeat: repeatMode
+        repeat: repeatMode,
+        relatedTracks: track ? getRelatedTracks(track).map((item) => ({ ...item })) : [],
+        upcomingTracks: currentQueue.slice(currentIndex + 1).map((item, offset) => ({
+            ...item,
+            queueIndex: currentIndex + 1 + offset
+        }))
     };
     window.dispatchEvent(new CustomEvent('echobeat:player-state', { detail }));
 };
@@ -953,7 +958,28 @@ function playPrev() {
     loadTrack(currentIndex - 1, true);
 }
 
-if (playBtn) playBtn.addEventListener('click', togglePlayPause);
+if (playBtn) playBtn.addEventListener('click', (event) => {
+    // On touch-sized screens, the mini-player's main action opens the
+    // expanded Now Playing screen. Playback controls live inside that screen.
+    if (window.matchMedia('(max-width: 700px)').matches) {
+        event.preventDefault();
+        openSongFullscreen();
+        return;
+    }
+    togglePlayPause();
+});
+
+// On mobile, tapping the mini-player artwork or track title opens
+// the expanded Now Playing screen (Audio mode). Video remains selectable there.
+[playerLeftImg, playerLeftTitle].forEach((element) => {
+    if (!element) return;
+    element.style.cursor = 'pointer';
+    element.addEventListener('click', (event) => {
+        if (!window.matchMedia('(max-width: 700px)').matches) return;
+        event.preventDefault();
+        openSongFullscreen();
+    });
+});
 if (forwardBtn) forwardBtn.addEventListener('click', () => playNext(false));
 if (backwardBtn) backwardBtn.addEventListener('click', playPrev);
 
@@ -1012,7 +1038,7 @@ function showView(view, recordHistory = true) {
         if (appViewHistory.length > 30) appViewHistory.shift();
     }
 
-    [homeView, playlistView, profileView, settingsView].forEach((item) => {
+    [homeView, libraryView, playlistView, profileView, settingsView].forEach((item) => {
         if (!item) return;
         const shouldHide = item !== view;
         item.hidden = shouldHide;
@@ -1333,6 +1359,8 @@ function renderUserPlaylists() {
         card.append(cardImage, cardTitle);
         quickLinks.appendChild(card);
     });
+
+    renderMobileLibrary();
 }
 
 
@@ -1442,6 +1470,173 @@ function closeCreatePlaylistModal() {
     if (createPlaylistForm) createPlaylistForm.reset();
 }
 
+
+function getPlaylistCoverForTitle(title) {
+    const normalized = String(title || '').trim().toLocaleLowerCase();
+
+    // Mood-based playlists
+    if (/\b(mood|happy|happiness|good vibes|vibes|feel good)\b/.test(normalized)) {
+        return 'image/Happy vibes.jpg';
+    }
+
+    // Artist-led playlists: title can begin with the artist's name.
+    const artistCovers = [
+        { names: ['the weeknd', 'weeknd'], cover: 'image/The weeknd.jpg' },
+        { names: ['diljit dosanjh', 'diljit'], cover: 'image/Diljit.jpeg' },
+        { names: ['arijit singh', 'arijit'], cover: 'image/Arjit singh.jpeg' },
+        { names: ['karan aujla', 'karan'], cover: 'image/Karan Aujla.jpeg' },
+        { names: ['shreya ghoshal', 'shreya'], cover: 'image/Shreya.jpeg' },
+        { names: ['atif aslam', 'atif'], cover: 'image/Atif.jpeg' }
+    ];
+
+    const match = artistCovers.find(({ names }) =>
+        names.some((name) => normalized === name || normalized.startsWith(`${name} `) || normalized.startsWith(`${name}-`) || normalized.startsWith(`${name} radio`))
+    );
+    return match?.cover || null;
+}
+
+function renderMobileLibrary() {
+    const grid = document.getElementById('libraryPlaylistGrid');
+    if (!grid) return;
+
+    grid.replaceChildren();
+
+    // Apply the compact mobile Library layout directly to the rendered
+    // elements. This avoids older/global image and button rules overriding
+    // the playlist card dimensions.
+    const compactMobile = window.matchMedia('(max-width: 700px)').matches;
+    if (compactMobile) {
+        const setImportant = (element, styles) => {
+            Object.entries(styles).forEach(([property, value]) => {
+                element.style.setProperty(property, value, 'important');
+            });
+        };
+
+        setImportant(grid, {
+            display: 'flex',
+            'flex-direction': 'column',
+            gap: '12px',
+            'align-items': 'stretch',
+            width: '100%',
+            'min-width': '0'
+        });
+    }
+
+    const entries = [
+        { key: 'liked', playlist: PLAYLISTS.liked, isLiked: true },
+        ...Object.entries(PLAYLISTS)
+            .filter(([key, playlist]) => key !== 'liked' && playlist?.isCustom)
+            .map(([key, playlist]) => ({ key, playlist, isLiked: false }))
+    ];
+
+    entries.forEach(({ key, playlist, isLiked }) => {
+        if (!playlist) return;
+
+        // Keep custom playlist artwork aligned with its title convention.
+        if (!isLiked) {
+            playlist.cover = getPlaylistCoverForTitle(playlist.title) || playlist.cover || 'image/MyPlaylist.jpg';
+        }
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'mobile-library-card';
+        card.addEventListener('click', () => openPlaylist(key));
+
+        const cover = document.createElement('img');
+        cover.alt = '';
+        setPlaylistCoverWithFallback(cover, playlist.cover);
+
+        const info = document.createElement('span');
+        info.className = 'mobile-library-card-info';
+
+        if (compactMobile) {
+            const setImportant = (element, styles) => {
+                Object.entries(styles).forEach(([property, value]) => {
+                    element.style.setProperty(property, value, 'important');
+                });
+            };
+
+            setImportant(card, {
+                display: 'flex',
+                'flex-direction': 'row',
+                'align-items': 'center',
+                'justify-content': 'flex-start',
+                gap: '12px',
+                width: '100%',
+                'min-width': '0',
+                height: 'auto',
+                'min-height': '82px',
+                padding: '10px',
+                margin: '0',
+                'box-sizing': 'border-box',
+                border: '1px solid #292929',
+                'border-radius': '12px',
+                background: '#181818',
+                color: '#ffffff',
+                'text-align': 'left'
+            });
+
+            setImportant(cover, {
+                display: 'block',
+                width: '62px',
+                height: '62px',
+                'min-width': '62px',
+                'max-width': '62px',
+                'min-height': '62px',
+                'max-height': '62px',
+                'flex': '0 0 62px',
+                'aspect-ratio': '1 / 1',
+                'object-fit': 'cover',
+                'border-radius': '8px',
+                margin: '0'
+            });
+
+            setImportant(info, {
+                display: 'flex',
+                'flex': '1 1 auto',
+                'flex-direction': 'column',
+                'justify-content': 'center',
+                'align-items': 'flex-start',
+                gap: '5px',
+                'min-width': '0',
+                width: 'auto',
+                height: 'auto'
+            });
+        }
+        const title = document.createElement('strong');
+        title.textContent = playlist.title;
+        const meta = document.createElement('small');
+        const count = key === 'liked' ? getDynamicLikedTracks().length : (playlist.tracks || []).length;
+        meta.textContent = `Playlist • ${count} ${count === 1 ? 'song' : 'songs'}`;
+
+        if (compactMobile) {
+            title.style.setProperty('display', 'block', 'important');
+            title.style.setProperty('max-width', '100%', 'important');
+            title.style.setProperty('overflow', 'hidden', 'important');
+            title.style.setProperty('white-space', 'nowrap', 'important');
+            title.style.setProperty('text-overflow', 'ellipsis', 'important');
+            title.style.setProperty('font-size', '15px', 'important');
+            title.style.setProperty('line-height', '1.3', 'important');
+            meta.style.setProperty('display', 'block', 'important');
+            meta.style.setProperty('font-size', '12px', 'important');
+            meta.style.setProperty('line-height', '1.3', 'important');
+            meta.style.setProperty('color', '#b3b3b3', 'important');
+        }
+
+        info.append(title, meta);
+        card.append(cover, info);
+        grid.appendChild(card);
+    });
+
+    // Persist title-based cover corrections for custom playlists.
+    saveCustomPlaylists();
+}
+
+function showMobileLibrary() {
+    renderMobileLibrary();
+    showView(libraryView);
+}
+
 function createUserPlaylist() {
     if (!createPlaylistModal || !newPlaylistName) return;
     createPlaylistModal.hidden = false;
@@ -1475,7 +1670,7 @@ function submitNewPlaylist(event) {
 
     PLAYLISTS[key] = {
         title,
-        cover: getNextPlaylistCover(),
+        cover: getPlaylistCoverForTitle(title) || getNextPlaylistCover(),
         tracks: [],
         isCustom: true
     };
@@ -2437,8 +2632,8 @@ const POPULAR_RADIO_STATIONS = {
             { title: 'So High', artist: 'Sidhu Moose Wala' }
         ]
     },
-    'english-pop-party': {
-        name: 'English Pop Hits',
+    'grwm': {
+        name: 'GRWM',
         songs: [
             { title: 'Espresso', artist: 'Sabrina Carpenter' },
             { title: 'Please Please Please', artist: 'Sabrina Carpenter' },
@@ -2498,7 +2693,7 @@ const ARTIST_RADIO_STATIONS = {
             { title: 'Dil Diyan Gallan', artist: 'Atif Aslam' }, { title: 'Tere Sang Yaara', artist: 'Atif Aslam' },
             { title: 'Woh Lamhe', artist: 'Atif Aslam' }, { title: 'O Saathi', artist: 'Atif Aslam' },
             { title: 'Aadat', artist: 'Atif Aslam' }, { title: 'Piya O Re Piya', artist: 'Atif Aslam, Shreya Ghoshal' },
-            { title: 'Zindagi Aa Raha Hoon Main', artist: 'Atif Aslam' }, { title: 'Kaise Bataaoon', artist: 'KK' }
+            { title: 'Zindagi Aa Raha Hoon Main', artist: 'Atif Aslam' }, { title: 'Kaise Bataaoon', artist: 'KK, Atif Aslam' }
         ]
     },
     'karan-radio': {
@@ -2516,7 +2711,7 @@ const ARTIST_RADIO_STATIONS = {
 Object.entries({ ...POPULAR_RADIO_STATIONS, ...ARTIST_RADIO_STATIONS }).forEach(([key, station]) => {
     PLAYLISTS[key] = {
         title: station.name,
-        cover: station.cover || ({ 'the-weeknd': 'image/The weeknd.jpg', 'english-pop': 'image/ariana album.jpg', 'hindi-party': 'image/Arjit singh.jpeg', 'punjabi-party': 'image/Karan Aujla.jpeg', 'english-pop-party': 'image/pop.jpg' }[key] || 'image/Starboy.jpg'),
+        cover: station.cover || ({ 'the-weeknd': 'image/The weeknd.jpg', 'english-pop': 'image/ariana album.jpg', 'hindi-party': 'image/Arjit singh.jpeg', 'punjabi-party': 'image/Karan Aujla.jpeg', grwm: 'image/pop.jpg' }[key] || 'image/Starboy.jpg'),
         tracks: tracksFromList(station.songs),
         isRadioStation: true
     };
@@ -3205,28 +3400,6 @@ console.log(
     'EchoBeat interactive controls loaded successfully.'
 );
 
-
-/* Mobile navigation mirrors the main app's existing view/search controls. */
-document.querySelectorAll('[data-mobile-view]').forEach((button) => {
-    button.addEventListener('click', () => {
-        const destination = button.dataset.mobileView;
-        document.querySelectorAll('[data-mobile-view]').forEach((item) =>
-            item.classList.toggle('active', item === button)
-        );
-        if (destination === 'home') {
-            goHome();
-        } else if (destination === 'liked') {
-            openPlaylist('liked');
-        } else if (destination === 'search') {
-            const search = document.getElementById('mainSearchInput');
-            search?.focus();
-            search?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        } else if (destination === 'library') {
-            openPlaylist('saved');
-        }
-    });
-});
-
 window.EchoBeatPlayer = {
     getState: () => {
         const track = currentQueue[currentIndex] || null;
@@ -3238,8 +3411,22 @@ window.EchoBeatPlayer = {
             volume: audioPlayer.volume,
             muted: audioPlayer.muted,
             shuffle: isShuffleOn,
-            repeat: repeatMode
+            repeat: repeatMode,
+            relatedTracks: track ? getRelatedTracks(track).map((item) => ({ ...item })) : [],
+            upcomingTracks: currentQueue.slice(currentIndex + 1).map((item, offset) => ({
+                ...item,
+                queueIndex: currentIndex + 1 + offset
+            }))
         };
+    },
+    playTrack: (track) => {
+        if (!track || !track.title) return;
+        currentPlaylistKey = null;
+        playQueue([track], 0);
+    },
+    playQueueTrack: (index) => {
+        if (!Number.isInteger(index) || index < 0 || index >= currentQueue.length) return;
+        loadTrack(index, true);
     },
     toggle: togglePlayPause,
     next: () => playNext(false),
@@ -3319,36 +3506,58 @@ if (playlistManagementTrigger && playlistManagementMenu) {
     });
 }
 
-// Search within the currently open playlist by song title prefix.
-// This is separate from the global search and works for every playlist type.
-const playlistSearchInput = document.getElementById('playlistSearchInput');
+// Search within the currently open playlist by title or artist.
+// Delegated handling ensures the input still works after React injects the
+// legacy markup, and resolves the live track list each time the user types.
+function filterOpenPlaylist(input) {
+    const trackList = document.getElementById('trackList');
+    if (!input || !trackList) return;
 
-if (playlistSearchInput) {
-    playlistSearchInput.addEventListener('input', () => {
-        if (!trackListEl) return;
+    const rawQuery = input.value.trim();
+    const query = rawQuery.toLocaleLowerCase();
+    const rows = Array.from(trackList.querySelectorAll('.track-row'));
+    let visibleCount = 0;
 
-        const query = playlistSearchInput.value.trim().toLocaleLowerCase();
-        const rows = Array.from(trackListEl.querySelectorAll('.track-row'));
-        let visibleCount = 0;
+    rows.forEach((row) => {
+        const searchable = (row.textContent || '')
+            .replace(/\s+/g, ' ')
+            .toLocaleLowerCase();
+        const matches = !query || searchable.includes(query);
 
-        rows.forEach((row) => {
-            const title = row.querySelector('.track-text h4')?.textContent.trim().toLocaleLowerCase() || '';
-            const matches = !query || title.startsWith(query);
-            row.hidden = !matches;
-            if (matches) visibleCount += 1;
-        });
+        row.hidden = !matches;
+        row.toggleAttribute('data-search-hidden', !matches);
 
-        const previousEmpty = trackListEl.querySelector('.playlist-search-empty');
-        if (previousEmpty) previousEmpty.remove();
-
-        if (query && rows.length > 0 && visibleCount === 0) {
-            const emptyState = document.createElement('div');
-            emptyState.className = 'playlist-search-empty';
-            emptyState.textContent = `No songs starting with “${playlistSearchInput.value.trim()}” in this playlist.`;
-            trackListEl.appendChild(emptyState);
+        // The mobile stylesheet has a high-specificity display:grid !important
+        // rule. An inline important display value makes filtering deterministic.
+        if (matches) {
+            row.style.removeProperty('display');
+        } else {
+            row.style.setProperty('display', 'none', 'important');
         }
+
+        if (matches) visibleCount += 1;
     });
+
+    trackList.querySelector('.playlist-search-empty')?.remove();
+
+    if (query && rows.length > 0 && visibleCount === 0) {
+        const emptyState = document.createElement('div');
+        emptyState.className = 'playlist-search-empty';
+        emptyState.textContent = `No songs found for “${rawQuery}”.`;
+        trackList.appendChild(emptyState);
+    }
 }
+
+document.addEventListener('input', (event) => {
+    if (event.target?.id !== 'playlistSearchInput') return;
+    filterOpenPlaylist(event.target);
+});
+
+document.addEventListener('search', (event) => {
+    if (event.target?.id !== 'playlistSearchInput') return;
+    filterOpenPlaylist(event.target);
+});
+
 // =====================================================================
 // 🎙️ ECHOBEAT PODCASTS ENGINE (Dedicated Folders + Instant Playback)
 // =====================================================================
@@ -3666,4 +3875,65 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', renderEchoBeatPodcasts);
 } else {
     renderEchoBeatPodcasts();
+}
+
+
+
+// ---------------------------------------------------------------------
+// Mobile footer navigation — uses existing EchoBeat app actions.
+// ---------------------------------------------------------------------
+(() => {
+    const navHome = document.getElementById('mobileNavHome');
+    const navSearch = document.getElementById('mobileNavSearch');
+    const navLibrary = document.getElementById('mobileNavLibrary');
+    const navCreate = document.getElementById('mobileNavCreate');
+    const searchField = document.getElementById('mainSearchInput');
+
+    const navButtons = [navHome, navSearch, navLibrary, navCreate].filter(Boolean);
+
+    const setActive = (activeButton) => {
+        navButtons.forEach((button) => {
+            const active = button === activeButton;
+            button.classList.toggle('active', active);
+            if (active) button.setAttribute('aria-current', 'page');
+            else button.removeAttribute('aria-current');
+        });
+    };
+
+    navHome?.addEventListener('click', (event) => {
+        event.preventDefault();
+        goHome();
+        setActive(navHome);
+    });
+
+    navSearch?.addEventListener('click', (event) => {
+        event.preventDefault();
+        if (!searchField) return;
+        closeSearchDropdown();
+        const content = document.querySelector('.content');
+        if (content) content.scrollTo({ top: 0, behavior: 'smooth' });
+        searchField.focus({ preventScroll: true });
+        setActive(navSearch);
+    });
+
+    navLibrary?.addEventListener('click', (event) => {
+        event.preventDefault();
+        showMobileLibrary();
+        setActive(navLibrary);
+    });
+
+    navCreate?.addEventListener('click', (event) => {
+        event.preventDefault();
+        createUserPlaylist();
+        setActive(navCreate);
+    });
+
+    // Keep Home selected on initial app load.
+    if (navHome) setActive(navHome);
+})();
+
+
+const libraryCreatePlaylistBtn = document.getElementById('libraryCreatePlaylistBtn');
+if (libraryCreatePlaylistBtn) {
+    libraryCreatePlaylistBtn.addEventListener('click', createUserPlaylist);
 }

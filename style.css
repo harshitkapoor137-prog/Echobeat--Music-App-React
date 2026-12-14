@@ -3981,3 +3981,655 @@ img, video { max-width: 100%; }
 }
 
 .mobile-bottom-nav { display:none; }
+
+
+/* Recommended Stations — horizontal scrolling on mobile and tablet */
+@media (max-width: 992px) {
+  .station-grid {
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(180px, 42%);
+    gap: 12px;
+
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 10px;
+
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .station-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .station-grid > * {
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+}
+
+
+/* =========================================================
+   EchoBeat playlist view — mobile/tablet layout correction
+   Keeps desktop styling unchanged.
+   ========================================================= */
+@media (max-width: 700px) {
+  /* The playlist cover has no .album-cover class in the HTML,
+     so target its actual ID rather than relying on that class. */
+  #playlistView .playlist-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: 14px;
+    margin-bottom: 22px;
+    min-width: 0;
+  }
+
+  #playlistView .playlist-hero > #playlistCover {
+    display: block;
+    width: clamp(132px, 42vw, 160px);
+    height: clamp(132px, 42vw, 160px);
+    max-width: 100%;
+    flex: 0 0 auto;
+    object-fit: cover;
+    border-radius: 10px;
+  }
+
+  #playlistView .playlist-hero > div {
+    width: 100%;
+    min-width: 0;
+  }
+
+  #playlistView .playlist-kicker {
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  #playlistView .playlist-hero h1 {
+    margin: 3px 0 6px;
+    font-size: clamp(22px, 6vw, 28px);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  #playlistView .playlist-hero p {
+    margin: 0 0 12px;
+    font-size: 13px;
+  }
+
+  #playlistView .playlist-hero-actions {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+
+  #playlistView .playlist-hero-actions .play-all-btn,
+  #playlistView .playlist-hero-actions .add-songs-btn {
+    min-height: 42px;
+    flex: 0 0 auto;
+  }
+
+  #playlistView .playlist-search-control {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+  }
+
+  #playlistView .playlist-management {
+    flex: 0 0 auto;
+  }
+
+  /* Four explicit columns match the row's number, info block,
+     duration and action controls. The info block contains cover + text. */
+  #playlistView .track-list {
+    width: 100%;
+    min-width: 0;
+    padding: 0 0 120px;
+    overflow: visible;
+  }
+
+  #playlistView .track-list-header {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 0 8px 9px;
+    margin-bottom: 5px;
+  }
+
+  #playlistView .track-row {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: 26px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 7px;
+    margin: 0;
+    overflow: visible;
+  }
+
+  #playlistView .track-row .track-num {
+    width: 26px;
+    font-size: 12px;
+  }
+
+  #playlistView .track-row .track-info {
+    min-width: 0;
+    width: 100%;
+    gap: 9px;
+    overflow: hidden;
+  }
+
+  #playlistView .track-row .track-cover {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+  }
+
+  #playlistView .track-row .track-text {
+    min-width: 0;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  #playlistView .track-row .track-info h4 {
+    max-width: 100%;
+    margin-bottom: 3px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+
+  #playlistView .track-row .track-info p {
+    max-width: 100%;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  #playlistView .track-row .track-duration {
+    min-width: 34px;
+    padding: 0;
+    font-size: 11px;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  #playlistView .track-row-actions {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 0;
+    white-space: nowrap;
+  }
+
+  #playlistView .track-like-btn,
+  #playlistView .track-save-btn,
+  #playlistView .track-more-btn {
+    width: 28px;
+    min-width: 28px;
+    height: 34px;
+    flex: 0 0 28px;
+    padding: 0;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  #playlistView .track-row {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    gap: 5px;
+    padding-inline: 3px;
+  }
+
+  #playlistView .track-row .track-duration {
+    display: none;
+  }
+
+  #playlistView .track-row-actions {
+    gap: 0;
+  }
+
+  #playlistView .track-like-btn,
+  #playlistView .track-save-btn,
+  #playlistView .track-more-btn {
+    width: 25px;
+    min-width: 25px;
+    flex-basis: 25px;
+  }
+}
+
+
+/* Final mobile playlist row correction:
+   legacy.js renders number, cover, info and actions as four siblings. */
+@media (max-width: 700px) {
+  #playlistView .track-row {
+    grid-template-columns: 26px 44px minmax(0, 1fr) auto !important;
+    gap: 8px !important;
+    align-items: center;
+  }
+
+  #playlistView .track-row > .track-num {
+    grid-column: 1;
+    justify-self: center;
+  }
+
+  #playlistView .track-row > .track-cover {
+    grid-column: 2;
+    width: 44px;
+    height: 44px;
+    flex: none;
+  }
+
+  #playlistView .track-row > .track-info {
+    grid-column: 3;
+    min-width: 0;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  #playlistView .track-row > .track-duration.track-row-actions {
+    grid-column: 4;
+    justify-self: end;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+  }
+
+  #playlistView .track-row .track-text,
+  #playlistView .track-row .track-info h4,
+  #playlistView .track-row .track-info p {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #playlistView .track-list-header {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+  }
+}
+
+@media (max-width: 380px) {
+  #playlistView .track-row {
+    grid-template-columns: 22px 40px minmax(0, 1fr) auto !important;
+    gap: 6px !important;
+  }
+
+  #playlistView .track-row > .track-cover {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+
+/* Ensure playlist row actions remain visible on phone layouts. */
+@media (max-width: 700px) {
+  #playlistView .track-row {
+    display: grid !important;
+    grid-template-columns: 24px 42px minmax(0, 1fr) 96px !important;
+    align-items: center !important;
+    column-gap: 7px !important;
+    width: 100%;
+    min-width: 0;
+  }
+
+  #playlistView .track-row > .track-num { grid-column: 1 !important; }
+  #playlistView .track-row > .track-cover {
+    grid-column: 2 !important;
+    width: 42px !important;
+    height: 42px !important;
+  }
+  #playlistView .track-row > .track-info {
+    grid-column: 3 !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  #playlistView .track-row > .track-duration.track-row-actions {
+    grid-column: 4 !important;
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    width: 96px !important;
+    min-width: 96px !important;
+    max-width: 96px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 2px !important;
+    overflow: visible !important;
+    text-align: right !important;
+  }
+
+  #playlistView .track-row .track-like-btn,
+  #playlistView .track-row .track-save-btn,
+  #playlistView .track-row .track-more-btn {
+    display: inline-flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    flex: 0 0 30px !important;
+    width: 30px !important;
+    min-width: 30px !important;
+    height: 34px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    color: #b3b3b3 !important;
+    background: transparent !important;
+  }
+
+  #playlistView .track-row .track-like-btn .fa-solid,
+  #playlistView .track-row .track-save-btn .fa-solid {
+    color: #1ed760 !important;
+  }
+}
+
+@media (max-width: 380px) {
+  #playlistView .track-row {
+    grid-template-columns: 20px 38px minmax(0, 1fr) 84px !important;
+    column-gap: 5px !important;
+  }
+  #playlistView .track-row > .track-cover {
+    width: 38px !important;
+    height: 38px !important;
+  }
+  #playlistView .track-row > .track-duration.track-row-actions {
+    width: 84px !important;
+    min-width: 84px !important;
+    max-width: 84px !important;
+    gap: 0 !important;
+  }
+  #playlistView .track-row .track-like-btn,
+  #playlistView .track-row .track-save-btn,
+  #playlistView .track-row .track-more-btn {
+    flex-basis: 28px !important;
+    width: 28px !important;
+    min-width: 28px !important;
+  }
+}
+
+
+/* Playlist title and Play action share one line on narrow screens. */
+@media (max-width:700px) {
+  #playlistView .playlist-title-row {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    width:100%;
+    min-width:0;
+  }
+  #playlistView .playlist-title-row h1 {
+    flex:1 1 auto;
+    min-width:0;
+    margin:3px 0 6px;
+  }
+  #playlistView .playlist-title-row .play-all-btn {
+    flex:0 0 auto;
+    min-height:42px;
+    margin:0;
+    padding:0 16px;
+    white-space:nowrap;
+  }
+  #playlistView .playlist-hero p { margin-bottom:12px; }
+  #playlistView .playlist-hero-actions { width:100%; }
+  #playlistView .playlist-hero-actions .play-all-btn { display:none; }
+}
+
+
+/* Final mobile mini-player sizing and search visibility fix */
+@media (max-width: 700px) {
+  .music-player .player-center .player-controls .play-btn {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    max-width: 36px !important;
+    max-height: 36px !important;
+    flex: 0 0 36px !important;
+    padding: 0 !important;
+    margin: 0 2px !important;
+    border: 0 !important;
+    outline: 0 !important;
+    border-radius: 50% !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    background: #f6f6f6 !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  .music-player .player-center .player-controls .play-btn i {
+    display: inline-block !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #111 !important;
+    font-size: 14px !important;
+    line-height: 1 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+
+  #playlistView .track-row[data-search-hidden="true"] {
+    display: none !important;
+  }
+}
+
+
+
+/* Mobile home cleanup and footer navigation activation */
+@media (max-width: 700px) {
+    #homeView > .home-announcement {
+        display: none !important;
+    }
+
+    .sidebar .mobile-bottom-nav {
+        display: grid !important;
+        position: relative;
+        z-index: 2;
+        pointer-events: auto;
+    }
+
+    .sidebar .mobile-nav-item {
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .main {
+        padding-bottom: calc(150px + env(safe-area-inset-bottom)) !important;
+    }
+}
+
+
+/* Your Library — mobile playlist collection */
+.mobile-library-page { padding: 22px 16px 110px; }
+.mobile-library-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 22px;
+}
+.mobile-library-heading h1 { color: #fff; font-size: 28px; margin-top: 5px; }
+.library-create-button {
+  width: 42px; height: 42px; border: 0; border-radius: 50%;
+  background: #242424; color: #fff; font-size: 18px; cursor: pointer;
+}
+.mobile-library-grid { display: flex; flex-direction: column; gap: 10px; }
+.mobile-library-card {
+  width: 100%; display: flex; align-items: center; gap: 14px;
+  padding: 9px; border: 0; border-radius: 10px;
+  background: #181818; color: #fff; text-align: left; cursor: pointer;
+}
+.mobile-library-card img {
+  width: 58px; height: 58px; flex: 0 0 58px;
+  object-fit: cover; border-radius: 6px;
+}
+.mobile-library-card-info { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
+.mobile-library-card-info strong {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 15px; font-weight: 700;
+}
+.mobile-library-card-info small { color: #b3b3b3; font-size: 12px; }
+@media (min-width: 701px) {
+  .mobile-library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .mobile-library-card { flex-direction: column; align-items: flex-start; padding: 14px; }
+  .mobile-library-card img { width: 100%; height: auto; aspect-ratio: 1; }
+}
+
+
+
+
+/* Your Library cards: compact artwork, clear spacing, and no oversized covers. */
+#libraryView #libraryPlaylistGrid.mobile-library-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 14px !important;
+  align-items: start !important;
+}
+
+#libraryView #libraryPlaylistGrid .mobile-library-card {
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 14px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 82px !important;
+  padding: 10px !important;
+  margin: 0 !important;
+  border: 1px solid #292929 !important;
+  border-radius: 12px !important;
+  background: #181818 !important;
+  text-align: left !important;
+}
+
+#libraryView #libraryPlaylistGrid .mobile-library-card > img {
+  display: block !important;
+  width: 62px !important;
+  height: 62px !important;
+  min-width: 62px !important;
+  max-width: 62px !important;
+  min-height: 62px !important;
+  max-height: 62px !important;
+  flex: 0 0 62px !important;
+  aspect-ratio: 1 / 1 !important;
+  object-fit: cover !important;
+  border-radius: 8px !important;
+  margin: 0 !important;
+}
+
+#libraryView #libraryPlaylistGrid .mobile-library-card-info {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+}
+
+#libraryView #libraryPlaylistGrid .mobile-library-card-info strong {
+  display: block !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  text-overflow: ellipsis !important;
+  font-size: 15px !important;
+}
+
+#libraryView #libraryPlaylistGrid .mobile-library-card-info small {
+  display: block !important;
+  color: #b3b3b3 !important;
+  font-size: 12px !important;
+}
+
+@media (min-width: 701px) {
+  #libraryView #libraryPlaylistGrid.mobile-library-grid {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)) !important;
+    gap: 18px !important;
+  }
+
+  #libraryView #libraryPlaylistGrid .mobile-library-card {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    padding: 12px !important;
+  }
+
+  #libraryView #libraryPlaylistGrid .mobile-library-card > img {
+    width: min(100%, 160px) !important;
+    height: 160px !important;
+    min-width: 0 !important;
+    max-width: 160px !important;
+    min-height: 160px !important;
+    max-height: 160px !important;
+    flex: 0 0 auto !important;
+  }
+}
+
+
+
+
+
+/* Mobile-only search layout. Keep desktop/laptop rules unchanged. */
+@media (max-width: 700px) {
+  .header,
+  .header-center,
+  .search-bar {
+    min-width: 0;
+  }
+
+  .header-center {
+    flex: 1 1 0;
+    max-width: none;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  .search-bar {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    box-sizing: border-box;
+  }
+
+  #searchResultsDropdown.search-results-dropdown {
+    position: fixed;
+    top: 70px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: calc(100dvh - 82px);
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+
+  #searchResultsDropdown .best-match-card,
+  #searchResultsDropdown .songs-result-list,
+  #searchResultsDropdown .search-track-item,
+  #searchResultsDropdown .search-track-left,
+  #searchResultsDropdown .best-match-info,
+  #searchResultsDropdown .search-track-details {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  #searchResultsDropdown .search-track-details h4,
+  #searchResultsDropdown .search-track-details p {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
